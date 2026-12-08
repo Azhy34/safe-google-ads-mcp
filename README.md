@@ -1,11 +1,14 @@
-# 🛡️ Safe Google Ads FastMCP Server
-> **Enterprise-grade FastMCP server for the Google Ads API.** Empowers autonomous AI agents (Claude Code, Antigravity, Cursor, and any MCP client) to safely inspect, optimize, and manage live search & shopping campaigns with **two-layer deterministic execution shields**, **68 purpose-built tools**, **parallel low-token audit engine**, **Skills over MCP (SEP-2640)**, and **W3C distributed tracing**.
+# 🛡️ Safe Google Ads MCP Server — Automated Google Ads Campaign Analysis & Optimization
+> **Production-grade FastMCP server for Google Ads API automation, campaign auditing, and PPC optimization.** Empowers autonomous AI agents (Claude Code, Antigravity, Cursor, and any MCP client) to safely analyze, audit, and optimize live Search & Shopping campaigns with **68 purpose-built tools**, a **parallel low-token campaign audit engine**, **two-layer deterministic Pydantic shields**, **Skills over MCP (SEP-2640)**, **320 offline tests**, and **W3C distributed tracing**.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![Tests: 320 Passing](https://img.shields.io/badge/tests-320%20offline%20passing-brightgreen.svg)](#6-run-the-offline-test-suite)
 [![FastMCP](https://img.shields.io/badge/Protocol-Model%20Context%20Protocol-green.svg)](https://modelcontextprotocol.io)
 [![Skills over MCP](https://img.shields.io/badge/Skills%20over%20MCP-SEP--2640-purple.svg)](core/skills_provider.py)
 [![Observability: W3C Trace](https://img.shields.io/badge/Tracing-W3C%20Distributed%20Trace-orange.svg)](https://www.w3.org/TR/trace-context/)
+
+**What you can automate safely:** multi-group Google Ads campaign performance analysis, Impression Share & Quality Score diagnostics, automated negative keyword harvesting, guarded `±0.05 EUR` CPC bid stepping, 15/4 Responsive Search Ad (RSA) optimization, Shopping feed readiness & product selection, and full post-change audit log reconciliation.
 
 ---
 
@@ -58,7 +61,17 @@ In high-stakes enterprise domains like advertising, this pattern is dangerous:
 
 ---
 
-## 🔬 Benchmark: Real-Time Latency & Tracing Breakdown
+## ⚡ Benchmark: Parallel Low-Token Google Ads Campaign Audit Engine (`1.3.0`)
+
+Auditing a multi-group Search campaign with naive sequential tool calls requires 10–15 round-trips and 40K+ tokens of raw JSON. In `1.3.0`, two parallelized Smart Facades eliminate both bottlenecks while preserving full W3C parent/child trace propagation (`contextvars.copy_context()` across `ThreadPoolExecutor` workers):
+
+| Capability | Before (Sequential / Raw) | After (`1.3.0` Parallel Facade) | Impact |
+|---|---|---|---|
+| **Single Ad Group Deep Brief** (`get_ad_group_audit_brief`) | `9,876 ms` (`DEGRADED`) across 14 sequential GAQL calls | **`1,846 ms` (`HEALTHY`)** via `ThreadPoolExecutor(max_workers=8)` with 14 parented W3C child spans | **5.35× faster** |
+| **Full Campaign Triage** (`get_campaign_audit_scorecard`) | Manual loop across every enabled group (~90s, 30K+ tokens) | **`5.57 s`** dynamic fan-out across 9 enabled groups (`max_workers=4`, single `trace_id`, `~3 KB` inline) | **~16× faster** |
+| **Audit Log Reconciliation** (`verify_changes_logged`) | Full matched call dump (~8,000+ lines) | Compact default (`include_matched=False`) + `matched_calls_count` | **−99.7% tokens** |
+
+### 🔬 Deep-Dive: Real-Time W3C Trace Breakdown (`get_cloud_trace`)
 
 Below is a live distributed trace extracted via `get_cloud_trace` showing complete sub-millisecond execution observability for a single Smart Facade call (`audit_campaign_4level_shield`).
 
@@ -131,16 +144,6 @@ Parent Tool Span: tools/call audit_campaign_4level_shield [3378.7 ms]
 }
 ```
 
-### ⚡ Parallel Low-Token Multi-Group Audit Engine (`1.3.0`)
-
-Auditing a multi-group Search campaign with naive sequential tool calls requires 10–15 round-trips and 40K+ tokens of raw JSON. In `1.3.0`, two parallelized Smart Facades eliminate both bottlenecks while preserving full W3C parent/child trace propagation (`contextvars.copy_context()` across `ThreadPoolExecutor` workers):
-
-| Capability | Before (Sequential / Raw) | After (`1.3.0` Parallel Facade) | Impact |
-|---|---|---|---|
-| **Single Ad Group Deep Brief** (`get_ad_group_audit_brief`) | `9,876 ms` (`DEGRADED`) across 14 sequential GAQL calls | **`1,846 ms` (`HEALTHY`)** via `ThreadPoolExecutor(max_workers=8)` with 14 parented W3C child spans | **5.35× faster** |
-| **Full Campaign Triage** (`get_campaign_audit_scorecard`) | Manual loop across every enabled group (~90s, 30K+ tokens) | **`5.57 s`** dynamic fan-out across 9 enabled groups (`max_workers=4`, single `trace_id`, `~3 KB` inline) | **~16× faster** |
-| **Audit Log Reconciliation** (`verify_changes_logged`) | Full matched call dump (~8,000+ lines) | Compact default (`include_matched=False`) + `matched_calls_count` | **−99.7% tokens** |
-
 ---
 
 ## 🧰 68 Custom FastMCP Tools Catalog
@@ -157,7 +160,7 @@ The tools mirror Google Ads operational hierarchy, split into granular objects a
 | **🧹 Negative Shields** | `apply_negative_shield`, `sync_shared_negative_list`, `mine_search_terms_and_harvest_negatives`, `add_negative_keywords`, `remove_negative_keyword` | E-commerce waste harvesting, multi-country negative keyword sets, and atomic shared negative list sync. |
 | **🎯 Conversions & Tracking** | `check_enhanced_conversions_status`, `set_conversion_action_goal`, `upload_click_conversion` | Enhanced Conversions audit (Customer Data Terms, DMA compliance), Primary/Secondary goal steering for Smart Bidding, and hashed offline conversion upload. |
 | **💳 Billing & Merchant Link** | `get_google_ads_invoices`, `check_merchant_center_link`, `check_shopping_readiness`, `audit_geo_physical_locations`, `get_demand_gen_currency_floor` | Official PDF invoices retrieval, Merchant Center product link audits, physical geo leakage discovery, and currency budget floors. Two-sided Shopping readiness (Ads + Merchant Center). |
-| **📈 Analytics & Audit Engine** | `get_campaign_audit_scorecard`, `get_ad_group_audit_brief`, `audit_campaign_4level_shield`, `get_daily_performance`, `get_impression_share_loss`, `search_keyword_ideas` | Parallel W3C-traced campaign scorecards across all enabled ad groups, 14-query ad-group deep briefs with inline RSA & flag detection, 4-level shields, Keyword Planner discovery, and Search Impression Share loss tracking. |
+| **📈 Analytics & Audit Engine** | `get_campaign_audit_scorecard`, `get_ad_group_audit_brief`, `audit_campaign_4level_shield`, `fetch_google_ai_recommendations`, `get_daily_performance`, `get_impression_share_loss`, `search_keyword_ideas` | Parallel W3C-traced campaign scorecards across all enabled ad groups, 14-query ad-group deep briefs with inline RSA & flag detection, 4-level shields, Google AI recommendations audit, Keyword Planner discovery, and Search Impression Share loss tracking. |
 | **🔭 Observability** | `get_cloud_logs`, `get_cloud_trace`, `verify_changes_logged`, `evaluate_agent_process` | Cloud Logging inspection, W3C trace breakdown, compact reconciliation (`-99.7%` tokens), and process evals. |
 
 ---
@@ -172,7 +175,7 @@ Built on the **Skills over MCP (SEP-2640)** standard via [`core/skills_provider.
 
 | Skill Name | SOP Path | Playbook Description |
 |---|---|---|
-| **🛡️ 4-Level Campaign Auditor** | [`skills/google-ads-campaign-auditor/`](skills/google-ads-campaign-auditor/SKILL.md) | Standard procedure for running Preflight gate checks and diagnosing campaign quality scores (100/100). |
+| **🛡️ Campaign Auditor & Low-Token Engine** | [`skills/google-ads-campaign-auditor/`](skills/google-ads-campaign-auditor/SKILL.md) | Two-stage low-token audit flow (`get_campaign_audit_scorecard` → `get_ad_group_audit_brief`), Preflight gate checks, and 4-level structural quality scoring (100/100). |
 | **🪜 Deterministic Bid Ladder** | [`skills/google-ads-bid-ladder/`](skills/google-ads-bid-ladder/SKILL.md) | Stepping CPC bid ceilings strictly by `±0.05 EUR` on `TARGET_SPEND` campaigns with Impression Share guards. |
 | **✍️ 15/4 Golden RSA Writer** | [`skills/google-ads-rsa-writer/`](skills/google-ads-rsa-writer/SKILL.md) | Enforces 15 headlines, 4 descriptions, Dynamic Keyword Insertion (DKI) pinned to Position 1, and atomic rotation. |
 | **🏢 Hub & Spoke Ad Groups** | [`skills/google-ads-hub-and-spoke-adgroups/`](skills/google-ads-hub-and-spoke-adgroups/SKILL.md) | Structuring consolidated Search campaigns into focused Hub & Spoke ad groups with dedicated category landings. |
@@ -228,11 +231,11 @@ Add the server entry to your client configuration:
 }
 ```
 
-### 6. Run the offline test suite
+### 6. Run the offline test suite (320 tests, ~3s)
 ```bash
 python -m unittest discover -s tests
 ```
-The suite uses a fictional advertiser (`tests/policy_test.json`) and never touches the network or your policy.
+All **320 offline tests** run in ~3 seconds using a fictional advertiser (`tests/policy_test.json`) and never touch the network or your policy.
 
 ---
 
