@@ -24,12 +24,12 @@ from shield.telemetry import current_tool
 from shield import cloud_sink
 from shield.models_campaign import (
     CampaignStatusUpdateRequest, CampaignBudgetUpdateRequest, CampaignCeilingStepRequest,
-    CampaignDatesUpdateRequest, IdArguments, CreateSearchCampaignRequest
+    CampaignDatesUpdateRequest, CampaignNameUpdateRequest, IdArguments, CreateSearchCampaignRequest
 )
 from shield.models_adgroup import (
     AdGroupBidUpdateRequest, KeywordStatusUpdateRequest, AdGroupStatusUpdateRequest, CreateAdGroupRequest, AddKeywordsRequest, AdGroupAudienceTargetingRequest
 )
-from shield.models_ad import DeployGoldenRSARequest, AdStatusUpdateRequest
+from shield.models_ad import DeployGoldenRSARequest, AdStatusUpdateRequest, PinRsaHeadline2Request, UnpinRsaHeadline2Request
 from shield.models_asset import (
     LinkAssetRequest, UnlinkAssetRequest, CreatePriceAssetRequest, SyncPriceExtensionRequest, CreateSitelinkAssetsRequest,
     CreateCalloutAssetsRequest, CreateStructuredSnippetAssetRequest, CreatePromotionAssetRequest, AssetAssociationsRequest,
@@ -40,7 +40,7 @@ from shield.models_criterion import (
 
 from tools.campaign_tools import (
     list_campaigns, get_campaign_detail, 
-    update_campaign_status, update_campaign_budget, update_campaign_dates, step_campaign_cpc_ceiling,
+    update_campaign_status, update_campaign_budget, update_campaign_dates, update_campaign_name, step_campaign_cpc_ceiling,
     get_campaign_targeting_overview as targeting_func,
     create_search_campaign as create_campaign_func
 )
@@ -53,6 +53,7 @@ from tools.adgroup_tools import (
 )
 
 from tools.rsa_tools import list_campaign_ads, deploy_golden_rsa as rsa_deploy_func, update_ad_status as update_ad_status_func
+from tools.rsa_tools import pin_rsa_headline2 as pin_headline2_func, unpin_rsa_headline2 as unpin_headline2_func
 from tools.asset_tools import (
     list_account_assets, 
     get_assets_associations as assocs_func, 
@@ -107,6 +108,11 @@ from tools.shopping_tools import create_shopping_campaign as create_shopping_fun
 from tools.shopping_readiness_tools import check_shopping_readiness as shopping_readiness_func
 from shield.models_location import CampaignLocationRequest
 from tools.location_tools import update_campaign_location as update_location_func
+from shield.models_audit_brief import AdGroupAuditBriefRequest, CampaignAuditScorecardRequest
+from tools.audit_brief_tools import (
+    get_ad_group_audit_brief as audit_brief_func,
+    get_campaign_audit_scorecard as campaign_scorecard_func,
+)
 
 # Initialize FastMCP Server
 mcp = FastMCP("Google Ads")
@@ -291,6 +297,31 @@ def set_campaign_dates(
     if rejected:
         return rejected
     res = update_campaign_dates(req)
+    return res.model_dump_json(indent=2)
+
+# [write] Rename an existing campaign (explicit update_mask 'name', duplicate-name guard, read-back verification; dry_run=True previews). Journal name: update_campaign_name.
+@mcp_tool()
+def rename_campaign(
+    campaign_id: str,
+    new_name: str,
+    dry_run: bool = False
+) -> str:
+    """
+    Renames an existing Google Ads campaign using an explicit update_mask ('name') and verifies via read-back.
+    - campaign_id: numeric ID of the campaign to rename.
+    - new_name: new unique campaign name (1-128 chars; no newlines/tabs; must not duplicate another campaign).
+    - dry_run: True validates and previews old vs new name without writing to Google Ads.
+    """
+    req, rejected = build_request(
+        "update_campaign_name",
+        CampaignNameUpdateRequest,
+        campaign_id=campaign_id,
+        new_name=new_name,
+        dry_run=dry_run,
+    )
+    if rejected:
+        return rejected
+    res = update_campaign_name(req)
     return res.model_dump_json(indent=2)
 
 # [write] Create a Shopping campaign on the Merchant Center feed: always paused, Maximize Clicks with a ceiling, countries from the policy (shopping.default_geo), schedule from the policy (ads.schedule_windows), one ad group and a product ad. Products: only the chosen ones (offers) or the whole feed with an explicit all_products. check_shopping_readiness and a check of the offer IDs against the catalog run before anything is written.
@@ -563,6 +594,57 @@ def deploy_golden_rsa(
     if rejected:
         return rejected
     res = rsa_deploy_func(req)
+    return res.model_dump_json(indent=2)
+
+# [write] Replace 1-2 headlines of one RSA and pin the new ones to HEADLINE_2; nothing else of the ad is sent. dry_run is the default. Journal name: pin_rsa_headline2.
+@mcp_tool()
+def pin_rsa_headline2(ad_group_id: str, ad_id: str, swaps: List[dict], dry_run: bool = True) -> str:
+    """
+    Replaces 1 or 2 headlines of one existing RSA and pins the new texts to HEADLINE_2, so that one of them shows right
+    after Headline 1 in the ad (e.g. a price). Two texts pinned to the same position rotate there.
+    swaps: [{"remove_headline": exact current text, "new_headline": plain text <=30 chars}]; an RSA holds at most 15
+    headlines, so each new one takes the slot of a removed one (equal texts = only pin the headline).
+    All other headlines keep their text and pins; descriptions, final URL and display paths are not sent to Google.
+    A headline pinned to position 1 or 3 is refused. dry_run=True (default) returns the plan and writes nothing; with
+    dry_run=False the ad is read back and compared with the plan, and Google reviews the ad again. Writes to the ad
+    account: only with the owner's explicit yes for these exact texts and number of ads.
+    """
+    req, rejected = build_request(
+        "pin_rsa_headline2", PinRsaHeadline2Request,
+        ad_group_id=ad_group_id,
+        ad_id=ad_id,
+        swaps=swaps,
+        dry_run=dry_run
+    )
+    if rejected:
+        return rejected
+    res = pin_headline2_func(req)
+    return res.model_dump_json(indent=2)
+
+# [write] Way back from pin_rsa_headline2: replace 1-2 headlines pinned to HEADLINE_2 with the given texts, unpinned. dry_run is the default. Journal name: unpin_rsa_headline2.
+@mcp_tool()
+def unpin_rsa_headline2(ad_group_id: str, ad_id: str, swaps: List[dict], dry_run: bool = True) -> str:
+    """
+    Rolls back pin_rsa_headline2: replaces 1 or 2 headlines that are pinned to HEADLINE_2 with the given texts, without
+    any pin, in the same slots.
+    swaps: [{"remove_headline": exact pinned text, "new_headline": plain text <=30 chars that returns}]; equal texts =
+    only unpin. The texts an earlier pin removed are in the journal entry of that call (get_cloud_logs,
+    function="pin_rsa_headline2": remove_headline / new_headline).
+    Refuses a headline that is not pinned to HEADLINE_2. All other headlines keep their text and pins; descriptions,
+    final URL and display paths are not sent to Google. dry_run=True (default) returns the plan and writes nothing; with
+    dry_run=False the ad is read back and compared with the plan, and Google reviews the ad again. Writes to the ad
+    account: only with the owner's explicit yes.
+    """
+    req, rejected = build_request(
+        "unpin_rsa_headline2", UnpinRsaHeadline2Request,
+        ad_group_id=ad_group_id,
+        ad_id=ad_id,
+        swaps=swaps,
+        dry_run=dry_run
+    )
+    if rejected:
+        return rejected
+    res = unpin_headline2_func(req)
     return res.model_dump_json(indent=2)
 
 # [write] Pause/enable one RSA ad by ad_id (guard: the only active RSA of a group cannot be stopped). Journal name: update_ad_status.
@@ -982,6 +1064,52 @@ def audit_campaign_4level_shield(campaign_id: str) -> str:
     res = audit_func(campaign_id)
     return res.model_dump_json(indent=2)
 
+# [read] Compact deterministic Ad Group Audit Brief (1 call replaces 6-8 raw reads): campaign budget/ceiling/end_date, ad-group IS & Top IS, device split, full keyword roster (incl. 0-impression & first_page_cpc), RSA health & missing-keyword coverage, top 15 search terms, cross-group conflicts, asset counts (incl. customer_asset), and precomputed diagnostic flags[].
+@mcp_tool()
+def get_ad_group_audit_brief(campaign_id: str, ad_group_id: str, days: int = 30) -> str:
+    """
+    Token-efficient deterministic Ad Group Audit Brief (READ-ONLY): aggregates campaign settings,
+    ad-group-level Impression Share / Top IS, Mobile vs Desktop device split, complete keyword roster
+    (preserving zero-impression keywords, Quality Scores, system_serving_status, and first_page_cpc),
+    RSA Ad Strength / pinned count / low-performing assets / missing top keywords, top 15 search terms
+    of this ad group (with ADDED/NONE status), cross-group keyword conflicts within the campaign,
+    and AD_IMAGE + extension coverage (including account-level customer_asset). Returns compact JSON
+    with precomputed diagnostic flags[] so the agent focuses on decisions instead of data assembly.
+    """
+    req, rejected = build_request(
+        "get_ad_group_audit_brief",
+        AdGroupAuditBriefRequest,
+        action_type="READ",
+        campaign_id=campaign_id,
+        ad_group_id=ad_group_id,
+        days=days,
+    )
+    if rejected:
+        return rejected
+    res = audit_brief_func(req)
+    return res.model_dump_json(indent=2)
+
+# [read] Token-efficient campaign-wide scorecard across all ENABLED ad groups (dynamic N, single trace_id).
+@mcp_tool()
+def get_campaign_audit_scorecard(campaign_id: str, days: int = 30) -> str:
+    """
+    Token-efficient deterministic Campaign Audit Scorecard (READ-ONLY): dynamically discovers all ENABLED
+    ad groups of the campaign (no hardcoded count), runs get_ad_group_audit_brief for each under one shared
+    W3C trace_id with per-group timing (brief_ms), filters noisy flags, and returns a single compact (~1.5 KB)
+    priority-ranked JSON scorecard so the agent inspects the whole campaign in one call.
+    """
+    req, rejected = build_request(
+        "get_campaign_audit_scorecard",
+        CampaignAuditScorecardRequest,
+        action_type="READ",
+        campaign_id=campaign_id,
+        days=days,
+    )
+    if rejected:
+        return rejected
+    res = campaign_scorecard_func(req)
+    return res.model_dump_json(indent=2)
+
 # [read] Impressions, clicks, cost by day and weekday per campaign.
 @mcp_tool()
 def get_daily_performance(days: int = 14) -> str:
@@ -1018,7 +1146,7 @@ def get_change_history(days: int = 7, campaign_id: Optional[str] = None, limit: 
 
 # [read] Reconcile Google's history with the MCP journal: which changes were made through the MCP and which outside it (scripts, other agents). Changes older than the journal are not reconciled: verdict NOT_VERIFIABLE_BEFORE_JOURNAL.
 @mcp_tool()
-def verify_changes_logged(days: int = 2, source: str = "local") -> str:
+def verify_changes_logged(days: int = 2, source: str = "local", include_matched: bool = False) -> str:
     """
     Reconciles Google's change history with the MCP audit log: which API changes in the account
     were made through this MCP (logged) and which were not (scripts, other agents). Also flags logged
@@ -1029,9 +1157,11 @@ def verify_changes_logged(days: int = 2, source: str = "local") -> str:
     checked (before_log_started); if that is all there is, the verdict is NOT_VERIFIABLE_BEFORE_JOURNAL. Reads up to
     9999 changes of the period; if Google has more, the verdict is INCOMPLETE_HISTORY (history_truncated=true) and the
     calls after the cut-off are unchecked_after_truncation: narrow `days`. Dry runs (dry_run=true) are only counted in
-    dry_run_calls; a change is credited to the call whose arguments name the same ids, then to the nearest in time. Read-only.
+    dry_run_calls; a change is credited to the call whose arguments name the same ids, then to the nearest in time.
+    include_matched=False (default) omits the verbose matched_calls list (keeping matched_calls_count and all anomaly lists)
+    to keep the response compact; set include_matched=True to inspect every matched call. Read-only.
     """
-    res = verify_logged_func(days, source)
+    res = verify_logged_func(days, source, include_matched)
     return res.model_dump_json(indent=2)
 
 # --- OBSERVABILITY: ONLINE JOURNAL (Cloud Logging) AND TRACES (Cloud Trace) ---

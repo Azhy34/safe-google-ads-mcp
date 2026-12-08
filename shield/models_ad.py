@@ -95,6 +95,41 @@ class DeployGoldenRSARequest(BaseModel):
         return self
 
 
+class HeadlineSwap(BaseModel):
+    remove_headline: str = Field(..., min_length=1, description="Exact text of a headline the ad has now (copy it from get_campaign_ads)")
+    new_headline: str = Field(..., min_length=1, description="Text that takes its slot, pinned to HEADLINE_2 (<=30 chars); equal to remove_headline = only pin it")
+
+    @field_validator("new_headline")
+    def validate_new_headline(cls, v):
+        if v != v.strip():
+            raise ValueError(f"new_headline must not start or end with a space: '{v}'")
+        if "{" in v or "}" in v:
+            raise ValueError(f"new_headline must be plain text, no keyword insertion or customizer: '{v}'")
+        if len(v) > 30:
+            raise ValueError(f"new_headline exceeds 30 character limit: '{v}' ({len(v)} chars)")
+        return v
+
+
+class PinRsaHeadline2Request(BaseModel):
+    ad_group_id: str = Field(..., pattern=r"^\d+$", description="Ad Group ID of the RSA ad")
+    ad_id: str = Field(..., pattern=r"^\d+$", description="RSA Ad ID (from get_campaign_ads)")
+    swaps: List[HeadlineSwap] = Field(..., min_length=1, max_length=2, description="1 or 2 headlines to replace; the new ones are pinned to HEADLINE_2 and rotate there")
+    dry_run: bool = Field(True, description="True (default) reads the ad and returns the plan; nothing is written")
+
+    @model_validator(mode="after")
+    def validate_swaps_are_distinct(self):
+        for label, texts in (("remove_headline", [s.remove_headline for s in self.swaps]),
+                             ("new_headline", [s.new_headline for s in self.swaps])):
+            if len({t.casefold() for t in texts}) != len(texts):
+                raise ValueError(f"{label} repeats inside swaps: {texts}")
+        return self
+
+
+class UnpinRsaHeadline2Request(PinRsaHeadline2Request):
+    """Same shape as the pin request: remove_headline is a text pinned to HEADLINE_2, new_headline the text that returns unpinned."""
+    swaps: List[HeadlineSwap] = Field(..., min_length=1, max_length=2, description="1 or 2 headlines pinned to HEADLINE_2; the new_headline texts take their slots without any pin (equal texts = only unpin)")
+
+
 class AdStatusUpdateRequest(BaseModel):
     ad_group_id: str = Field(..., pattern=r"^\d+$", description="Ad Group ID of the RSA ad")
     ad_id: str = Field(..., pattern=r"^\d+$", description="RSA Ad ID (from get_campaign_ads)")

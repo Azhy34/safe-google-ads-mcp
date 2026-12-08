@@ -346,7 +346,12 @@ class ServerRegistrationConsistencyTests(unittest.TestCase):
         self.assertIn("set_shopping_product_selection", tools)
         self.assertIn("create_promotion_asset", tools)
         self.assertIn("set_campaign_dates", tools)
-        self.assertEqual(len(tools), 63)
+        self.assertIn("pin_rsa_headline2", tools)
+        self.assertIn("unpin_rsa_headline2", tools)
+        self.assertIn("rename_campaign", tools)
+        self.assertIn("get_ad_group_audit_brief", tools)
+        self.assertIn("get_campaign_audit_scorecard", tools)
+        self.assertEqual(len(tools), 68)
 
     def test_registered_tool_schema_matches(self):
         import server

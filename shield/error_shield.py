@@ -194,8 +194,8 @@ def severity_for(function: str, action_type: str, success: bool, error_code: Opt
 
 MUTATION_FUNCTIONS = {
     "create_search_campaign", "create_shopping_campaign", "update_campaign_location", "create_ad_group",
-    "update_campaign_status", "update_campaign_budget", "update_campaign_dates", "step_campaign_cpc_ceiling",
-    "update_ad_group_bid", "deploy_golden_rsa", "update_ad_status", "link_asset_to_entity",
+    "update_campaign_status", "update_campaign_budget", "update_campaign_dates", "update_campaign_name", "step_campaign_cpc_ceiling",
+    "update_ad_group_bid", "deploy_golden_rsa", "pin_rsa_headline2", "unpin_rsa_headline2", "update_ad_status", "link_asset_to_entity",
     "unlink_asset_from_entity", "create_price_asset", "sync_price_extension", "create_sitelink_assets",
     "create_callout_assets", "create_structured_snippet_asset", "create_promotion_asset", "create_image_asset",
     "apply_negative_shield", "add_negative_keywords", "sync_shared_negative_list",

@@ -133,3 +133,22 @@ class CampaignDatesUpdateRequest(BaseModel):
             raise ValueError(f"end_date '{self.end_date}' cannot be earlier than start_date '{self.start_date}'")
         return self
 
+
+class CampaignNameUpdateRequest(BaseModel):
+    campaign_id: str = Field(..., pattern=r"^\d{1,20}$", description="Numeric ID of the campaign to rename")
+    new_name: str = Field(..., min_length=1, max_length=128, description="New unique campaign name (1-128 chars)")
+    dry_run: bool = Field(default=False, description="True = validate and preview without writing to Google Ads")
+
+    @field_validator("new_name", mode="before")
+    @classmethod
+    def _clean_name(cls, value):
+        if not isinstance(value, str):
+            raise ValueError("new_name must be a non-empty string")
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("new_name cannot be empty or whitespace")
+        if any(ch in cleaned for ch in ("\r", "\n", "\t")):
+            raise ValueError("new_name cannot contain newlines or tabs")
+        return cleaned
+
+
