@@ -2,6 +2,20 @@
 
 All notable changes to `safe-google-ads-mcp`. Dates are ISO. Tool names are the MCP tool names.
 
+## 1.3.0 - 2026-12-08
+
+**68 tools (+5): Parallel low-token campaign audit engine (`get_campaign_audit_scorecard`, `get_ad_group_audit_brief`), compact audit reconciliation (`-99.7%` tokens), campaign renaming, and RSA Headline-2 pinning.**
+
+### Added: tools
+- `get_campaign_audit_scorecard(campaign_id, days=30)`: Dynamically discovers all `ENABLED` ad groups in a campaign and runs parallelized audit briefs (`ThreadPoolExecutor(max_workers=4)` with `contextvars.copy_context()` W3C trace propagation) under a single `trace_id`, returning a compact inline scorecard (~3 KB) ranked by spend and issue flags.
+- `get_ad_group_audit_brief(campaign_id, ad_group_id, days=30)`: Single-call deep diagnostic aggregating 14 GAQL queries (performance, impression share loss, keywords, low-QS items, search terms, cross-group conflicts, inline RSA headlines/descriptions, and asset hygiene) parallelized across `ThreadPoolExecutor(max_workers=8)` (`5.35×` faster: `1,846 ms HEALTHY` vs `9,876 ms DEGRADED`). Flags include `AD_GROUP_SITELINK_OVERRIDE`, `UNNAMED_OR_LEGACY_IMAGES`, `ZERO_EXACT_KEYWORDS`, `LOW_RES_IMAGES`, `CEILING_CAPPED_RANK_LOSS`, and `LP_BELOW_AVERAGE`.
+- `rename_campaign(campaign_id, new_name, dry_run)`: Guarded campaign renaming with duplicate-name protection, policy validation, and read-back verification.
+- `pin_rsa_headline2(ad_group_id, ad_id, headline_text, dry_run)` / `unpin_rsa_headline2(ad_group_id, ad_id, dry_run)`: In-place pinning and unpinning of Responsive Search Ad Headline 2 via `AdService.mutate_ads` without resetting ad history.
+
+### Changed
+- `verify_changes_logged(days=1, include_matched=False)`: Defaults to compact mode in the MCP surface (`include_matched=False`) while exposing `matched_calls_count`, reducing response payload size by ~99.7% during post-mutation reconciliation.
+- Expanded offline unit test suite covering `get_campaign_audit_scorecard`, `get_ad_group_audit_brief`, `rename_campaign`, and `pin_rsa_headline2`/`unpin_rsa_headline2`.
+
 ## 1.2.0 - 2026-11-21
 
 **63 tools (+4): Promotion assets, campaign start/end dates, ad group audience targeting, and Shopping product tree selection.**

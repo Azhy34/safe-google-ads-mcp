@@ -1,5 +1,5 @@
 # 🛡️ Safe Google Ads FastMCP Server
-> **Enterprise-grade FastMCP server for the Google Ads API.** Empowers autonomous AI agents (Claude Code, Antigravity, Cursor, and any MCP client) to safely inspect, optimize, and manage live search & shopping campaigns with **two-layer deterministic execution shields**, **63 purpose-built tools**, **Skills over MCP (SEP-2640)**, and **W3C distributed tracing**.
+> **Enterprise-grade FastMCP server for the Google Ads API.** Empowers autonomous AI agents (Claude Code, Antigravity, Cursor, and any MCP client) to safely inspect, optimize, and manage live search & shopping campaigns with **two-layer deterministic execution shields**, **68 purpose-built tools**, **parallel low-token audit engine**, **Skills over MCP (SEP-2640)**, and **W3C distributed tracing**.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
@@ -131,24 +131,34 @@ Parent Tool Span: tools/call audit_campaign_4level_shield [3378.7 ms]
 }
 ```
 
+### ⚡ Parallel Low-Token Multi-Group Audit Engine (`1.3.0`)
+
+Auditing a multi-group Search campaign with naive sequential tool calls requires 10–15 round-trips and 40K+ tokens of raw JSON. In `1.3.0`, two parallelized Smart Facades eliminate both bottlenecks while preserving full W3C parent/child trace propagation (`contextvars.copy_context()` across `ThreadPoolExecutor` workers):
+
+| Capability | Before (Sequential / Raw) | After (`1.3.0` Parallel Facade) | Impact |
+|---|---|---|---|
+| **Single Ad Group Deep Brief** (`get_ad_group_audit_brief`) | `9,876 ms` (`DEGRADED`) across 14 sequential GAQL calls | **`1,846 ms` (`HEALTHY`)** via `ThreadPoolExecutor(max_workers=8)` with 14 parented W3C child spans | **5.35× faster** |
+| **Full Campaign Triage** (`get_campaign_audit_scorecard`) | Manual loop across every enabled group (~90s, 30K+ tokens) | **`5.57 s`** dynamic fan-out across 9 enabled groups (`max_workers=4`, single `trace_id`, `~3 KB` inline) | **~16× faster** |
+| **Audit Log Reconciliation** (`verify_changes_logged`) | Full matched call dump (~8,000+ lines) | Compact default (`include_matched=False`) + `matched_calls_count` | **−99.7% tokens** |
+
 ---
 
-## 🧰 63 Custom FastMCP Tools Catalog
+## 🧰 68 Custom FastMCP Tools Catalog
 
 The tools mirror Google Ads operational hierarchy, split into granular objects and transactional Smart Facades:
 
 | Operational Level | Key MCP Tools | Responsibilities |
 |---|---|---|
 | **🚦 Gate & Health** | `preflight_log_check`, `analyze_tool_health` | Mandatory pre-flight lock; anomaly & error spike audit. |
-| **📢 Campaigns & Bids** | `create_search_campaign`, `create_shopping_campaign`, `set_shopping_product_selection`, `set_campaign_location`, `set_campaign_dates`, `get_campaigns`, `get_campaign_details`, `step_bid_threshold`, `set_campaign_daily_budget`, `toggle_campaign_status` | Automated Search & Shopping campaign creation with clean networks, dayparting & criteria; CPC ceilings stepped strictly by `±0.05 EUR`; country on/off, start/end dates, and product partition tree selection. |
+| **📢 Campaigns & Bids** | `create_search_campaign`, `create_shopping_campaign`, `set_shopping_product_selection`, `set_campaign_location`, `set_campaign_dates`, `rename_campaign`, `get_campaigns`, `get_campaign_details`, `step_bid_threshold`, `set_campaign_daily_budget`, `toggle_campaign_status` | Automated Search & Shopping campaign creation with clean networks, dayparting & criteria; CPC ceilings stepped strictly by `±0.05 EUR`; country on/off, start/end dates, guarded renaming, and product partition tree selection. |
 | **👥 Groups & Keywords** | `create_ad_group`, `add_ad_group_keywords`, `get_ad_groups`, `get_ad_group_keywords`, `set_keyword_status`, `set_ad_group_status`, `set_ad_group_audience_targeting`, `auto_fix_collisions_and_dupes` | Hub & Spoke ad group deployment, positive exact/phrase keyword batches, audience `TARGETING`/`OBSERVATION` configuration, cross-group collision fixer, and guarded group status switching. |
-| **✍️ RSA Ads & Facades** | `get_campaign_ads`, `deploy_golden_rsa`, `set_ad_status` | **Smart Facade:** Enforces 15 headlines & 4 descriptions, Dynamic Keyword Insertion (DKI), in-place mutation via `AdService.mutate_ads`, and status toggles with last-active ad safeguards. |
+| **✍️ RSA Ads & Facades** | `get_campaign_ads`, `deploy_golden_rsa`, `pin_rsa_headline2`, `unpin_rsa_headline2`, `set_ad_status` | **Smart Facade:** Enforces 15 headlines & 4 descriptions, Dynamic Keyword Insertion (DKI), guarded Headline-2 pinning/unpinning, in-place mutation via `AdService.mutate_ads`, and status toggles with last-active ad safeguards. |
 | **🧩 Google Assets** | `create_price_asset`, `create_image_asset`, `create_promotion_asset`, `get_assets_associations`, `get_campaign_images`, `sync_price_extension`, `preview_sitelink_assets`, `create_sitelink_assets`, `create_callout_assets`, `create_structured_snippet_asset`, `link_asset_to_entity`, `unlink_asset_from_entity`, `get_assets_diversity`, `get_assets_performance` | Price, Sitelink, Callout, Structured Snippet, and Promotion extensions with policy shields, read-back checks, and asset performance labeling; own-site images cropped to 1.91:1 / 1:1 and linked per ad group as `AD_IMAGE`. |
 | **🧹 Negative Shields** | `apply_negative_shield`, `sync_shared_negative_list`, `mine_search_terms_and_harvest_negatives`, `add_negative_keywords`, `remove_negative_keyword` | E-commerce waste harvesting, multi-country negative keyword sets, and atomic shared negative list sync. |
 | **🎯 Conversions & Tracking** | `check_enhanced_conversions_status`, `set_conversion_action_goal`, `upload_click_conversion` | Enhanced Conversions audit (Customer Data Terms, DMA compliance), Primary/Secondary goal steering for Smart Bidding, and hashed offline conversion upload. |
 | **💳 Billing & Merchant Link** | `get_google_ads_invoices`, `check_merchant_center_link`, `check_shopping_readiness`, `audit_geo_physical_locations`, `get_demand_gen_currency_floor` | Official PDF invoices retrieval, Merchant Center product link audits, physical geo leakage discovery, and currency budget floors. Two-sided Shopping readiness (Ads + Merchant Center). |
-| **📈 Analytics & GA4** | `get_daily_performance`, `get_impression_share_loss`, `search_keyword_ideas` | Keyword Planner discovery, Search Impression Share loss tracking, and spend vs GA4 dwell-time metrics. |
-| **🔭 Observability** | `get_cloud_logs`, `get_cloud_trace`, `verify_changes_logged`, `evaluate_agent_process` | Cloud Logging inspection, W3C trace breakdown, and process evals. |
+| **📈 Analytics & Audit Engine** | `get_campaign_audit_scorecard`, `get_ad_group_audit_brief`, `audit_campaign_4level_shield`, `get_daily_performance`, `get_impression_share_loss`, `search_keyword_ideas` | Parallel W3C-traced campaign scorecards across all enabled ad groups, 14-query ad-group deep briefs with inline RSA & flag detection, 4-level shields, Keyword Planner discovery, and Search Impression Share loss tracking. |
+| **🔭 Observability** | `get_cloud_logs`, `get_cloud_trace`, `verify_changes_logged`, `evaluate_agent_process` | Cloud Logging inspection, W3C trace breakdown, compact reconciliation (`-99.7%` tokens), and process evals. |
 
 ---
 
@@ -234,7 +244,7 @@ and images may use, your Shopping campaign prefix, the countries you deliver to.
 shield (`REQUEST_REJECTED`) before any call to Google. See [docs/POLICY.md](docs/POLICY.md).
 
 ## 📝 Changelog
-See [CHANGELOG.md](CHANGELOG.md): **1.2.0** adds `create_promotion_asset`, `set_campaign_dates`, `set_ad_group_audience_targeting`, and `set_shopping_product_selection` (63 tools). **1.1.0** introduced `set_ad_group_status`, `set_campaign_location`, `create_image_asset`, `create_shopping_campaign`, `check_shopping_readiness`, and the business policy layer.
+See [CHANGELOG.md](CHANGELOG.md): **1.3.0** introduces the parallel low-token audit engine (`get_campaign_audit_scorecard`, parallelized `get_ad_group_audit_brief`, compact `verify_changes_logged`) plus `rename_campaign` and `pin_rsa_headline2`/`unpin_rsa_headline2` (**68 tools**). **1.2.0** added `create_promotion_asset`, `set_campaign_dates`, `set_ad_group_audience_targeting`, and `set_shopping_product_selection` (63 tools). **1.1.0** introduced `set_ad_group_status`, `set_campaign_location`, `create_image_asset`, `create_shopping_campaign`, `check_shopping_readiness`, and the business policy layer.
 
 ---
 

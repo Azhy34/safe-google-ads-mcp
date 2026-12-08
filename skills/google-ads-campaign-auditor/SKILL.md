@@ -17,8 +17,18 @@ preflight_log_check()
 - If verdict is `ATTENTION`, surface anomalies to the human operator before proceeding.
 - If verdict is `OK`, the execution gate opens.
 
-### Step 1: Execute 4-Level Shield Facade
-Call the transactional facade tool:
+### Step 1: Two-Stage Low-Token Audit Engine (Preferred)
+For multi-group campaigns, start with a single parallel scorecard call to triage every enabled ad group without exhausting context:
+```python
+get_campaign_audit_scorecard(campaign_id="<CAMPAIGN_ID>", days=30)
+```
+Then drill down **only** into flagged ad groups using the parallelized 14-query deep brief (includes inline RSA headlines/descriptions, low-QS keywords, search terms, cross-group conflicts, and asset flags such as `AD_GROUP_SITELINK_OVERRIDE`, `UNNAMED_OR_LEGACY_IMAGES`, and `ZERO_EXACT_KEYWORDS`):
+```python
+get_ad_group_audit_brief(campaign_id="<CAMPAIGN_ID>", ad_group_id="<AD_GROUP_ID>", days=30)
+```
+
+### Step 1b: Execute 4-Level Shield Facade (Structural Score)
+Call the transactional facade tool when you need the 0–100 structural compliance score:
 ```python
 audit_campaign_4level_shield(campaign_id="<CAMPAIGN_ID>")
 ```

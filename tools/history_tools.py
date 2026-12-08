@@ -235,7 +235,7 @@ def _attribute_events(events: List[Dict[str, Any]], calls: List[Dict[str, Any]])
 SOURCES = ("local", "cloud", "auto")
 
 @handle_google_ads_errors
-def verify_changes_logged(days: int = 2, source: str = "local", customer_id: str = CUSTOMER_ID) -> Dict[str, Any]:
+def verify_changes_logged(days: int = 2, source: str = "local", include_matched: bool = True, customer_id: str = CUSTOMER_ID) -> Dict[str, Any]:
     """
     Reconciles Google's change_event with the MCP audit trail: every API change in the account
     should match a logged MUTATION call. Reports changes made outside this MCP, logged calls that left
@@ -387,7 +387,8 @@ def verify_changes_logged(days: int = 2, source: str = "local", customer_id: str
         "before_log_started": len(before_log),
         # previews (dry_run=True) of the period: they change nothing, so they are counted here and never reported as missing
         "dry_run_calls": sum(1 for e in dry_runs if e["_t"] >= window_start),
-        "matched_calls": matched_calls,
+        "matched_calls_count": len(matched_calls),
+        "matched_calls": matched_calls if include_matched else [],
         "not_in_log_changes": not_in_log,
         "logged_calls_without_account_change": logged_without_change,
         "unchecked_after_truncation": unchecked_after_truncation,

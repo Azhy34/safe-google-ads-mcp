@@ -15,7 +15,7 @@ from shield.models_campaign import (
     CampaignStatusUpdateRequest, CampaignBudgetUpdateRequest,
     CampaignTargetingRecord, CampaignCeilingStepRequest,
     CreateSearchCampaignRequest, CreateCampaignResponse,
-    CampaignDatesUpdateRequest, NO_END_DATE,
+    CampaignDatesUpdateRequest, CampaignNameUpdateRequest, NO_END_DATE,
 )
 
 CEILING_MIN_MICROS = 100_000    # 0.10 EUR
@@ -568,4 +568,106 @@ def update_campaign_dates(req: CampaignDatesUpdateRequest, customer_id: str = CU
         f"start_date_time={stored_start}, end_date_time={stored_end} "
         f"(was start={old_start}, end={old_end})."
     )
+
+
+@handle_google_ads_errors
+def update_campaign_name(req: CampaignNameUpdateRequest, customer_id: str = CUSTOMER_ID) -> str:
+    """
+    Renames an existing non-REMOVED campaign using an explicit update_mask ('name') and verifies via read-back.
+    Prevalidates duplicate campaign names across active/paused campaigns in the account.
+    """
+    client = get_ads_client()
+    ga_service = client.get_service("GoogleAdsService")
+
+    rows = list(ga_service.search(customer_id=customer_id, query="""
+        SELECT campaign.id, campaign.name, campaign.status
+        FROM campaign
+        WHERE campaign.status != 'REMOVED'
+    """))
+
+    existing = None
+    duplicate = None
+    for row in rows:
+        c = row.campaign
+        if str(c.id) == req.campaign_id:
+            existing = c
+        elif c.name == req.new_name:
+            duplicate = c
+
+    if existing is None:
+        return ServiceResult(
+            success=False,
+            error=ApiError(
+                code="CAMPAIGN_NOT_FOUND",
+                message=f"Campaign {req.campaign_id} does not exist in this account.",
+                trigger=req.campaign_id,
+                field_path=["campaign_id"],
+            ),
+            telemetry=Telemetry(latency_ms=0.0),
+        )
+
+    old_name = existing.name
+    if old_name == req.new_name:
+        return f"Campaign {req.campaign_id} already has name '{old_name}'. No change needed."
+
+    if duplicate is not None:
+        return ServiceResult(
+            success=False,
+            error=ApiError(
+                code="DUPLICATE_CAMPAIGN_NAME",
+                message=f"Another campaign ({duplicate.id}) already uses the name '{req.new_name}'.",
+                trigger=req.new_name,
+                field_path=["new_name"],
+            ),
+            telemetry=Telemetry(latency_ms=0.0),
+        )
+
+    if req.dry_run:
+        return (
+            f"DRY RUN: Campaign {req.campaign_id} would be renamed: "
+            f"'{old_name}' -> '{req.new_name}'. Nothing was written to the account."
+        )
+
+    campaign_service = client.get_service("CampaignService")
+    operation = client.get_type("CampaignOperation")
+    campaign = operation.update
+    campaign.resource_name = campaign_service.campaign_path(customer_id, req.campaign_id)
+    campaign.name = req.new_name
+    operation.update_mask.paths.append("name")
+
+    campaign_service.mutate_campaigns(customer_id=customer_id, operations=[operation])
+
+    back = list(ga_service.search(customer_id=customer_id, query=f"""
+        SELECT campaign.id, campaign.name
+        FROM campaign
+        WHERE campaign.id = {req.campaign_id}
+        LIMIT 1
+    """))
+    if not back:
+        return ServiceResult(
+            success=False,
+            error=ApiError(
+                code="NOT_APPLIED",
+                message=f"Google accepted the rename for campaign {req.campaign_id}, but the campaign could not be read back.",
+                trigger=req.campaign_id,
+                field_path=["campaign_id"],
+            ),
+            telemetry=Telemetry(latency_ms=0.0),
+        )
+
+    stored_name = back[0].campaign.name
+    if stored_name != req.new_name:
+        return ServiceResult(
+            success=False,
+            error=ApiError(
+                code="NOT_APPLIED",
+                message=f"Campaign {req.campaign_id} name after update was '{stored_name}', expected '{req.new_name}'.",
+                trigger=req.new_name,
+                field_path=["name"],
+            ),
+            telemetry=Telemetry(latency_ms=0.0),
+        )
+
+    return f"Campaign {req.campaign_id} renamed: '{old_name}' -> '{stored_name}'."
+
 
