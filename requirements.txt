@@ -6,6 +6,8 @@ pydantic==2.13.4
 python-dotenv==1.2.2
 # read-only Merchant API requests (core/merchant_client.py); Google's libraries already pull it in
 requests==2.34.2
+# create_image_asset crops pictures
+pillow==13.0.0
 # change_event times are converted with zoneinfo; Windows has no system tz database
 tzdata==2026.4
 
