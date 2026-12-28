@@ -10,6 +10,12 @@ All notable changes to `safe-google-ads-mcp`. Dates are ISO. Tool names are the 
   anything is written. Refusal code: `ACCOUNT_BUDGET_CAP`.
 - `set_campaign_daily_budget` and `toggle_campaign_status` read the result back from Google and answer `NOT_APPLIED` when it differs.
 
+### Fixed
+- Developer tokens are optional. Google retired them on 2026-09-09; without one the server connects through the Google Cloud project.
+- An account without a manager (MCC) account could not connect: an empty `GOOGLE_ADS_LOGIN_CUSTOMER_ID` was sent as an invalid ID.
+- The first log check of a new installation no longer blocks the ad tools. A journal that disappears later still does.
+- Budget, status, CPC ceiling, ad group bid and negative list tools refuse a campaign or ad group ID that is not a number.
+
 ### Upgrade note
 - If your enabled campaigns already add up to more than 100 EUR a day, set `ads.max_account_daily_budget_eur` in your policy
   file. Until then the server refuses to raise budgets or to switch on more campaigns. `0` switches the cap off.

@@ -12,7 +12,7 @@ class GoogleAdGroupRecord(BaseModel):
     cpc_bid_eur: float = Field(default=0.0, description="Base CPC bid in EUR")
 
 class AdGroupBidUpdateRequest(BaseModel):
-    ad_group_id: str = Field(..., description="Ad Group ID to update")
+    ad_group_id: str = Field(..., pattern=r"^\d{1,20}$", description="Ad Group ID to update")
     new_bid_eur: float = Field(..., ge=0.05, le=3.00, description="New CPC bid in EUR (Safeguard ceiling: 3.00 EUR). MANUAL_CPC campaigns only.")
     
     @field_validator("new_bid_eur")

@@ -24,15 +24,15 @@ class GoogleCampaignRecord(BaseModel):
     cpc_ceiling_eur: Optional[float] = Field(None, description="Maximize Clicks (TARGET_SPEND) max CPC ceiling in EUR; None if not set or not TARGET_SPEND")
 
 class CampaignStatusUpdateRequest(BaseModel):
-    campaign_id: str = Field(..., description="ID of the campaign to modify")
+    campaign_id: str = Field(..., pattern=r"^\d{1,20}$", description="ID of the campaign to modify")
     enabled: bool = Field(..., description="True to ENABLE, False to PAUSE")
 
 class CampaignBudgetUpdateRequest(BaseModel):
-    campaign_id: str = Field(..., description="ID of the campaign to modify")
+    campaign_id: str = Field(..., pattern=r"^\d{1,20}$", description="ID of the campaign to modify")
     budget_eur: float = Field(..., ge=1.0, le=100.0, description="New daily budget in EUR (between 1.00 and 100.00)")
 
 class CampaignCeilingStepRequest(BaseModel):
-    campaign_id: str = Field(..., description="ID of the Maximize Clicks (TARGET_SPEND) campaign")
+    campaign_id: str = Field(..., pattern=r"^\d{1,20}$", description="ID of the Maximize Clicks (TARGET_SPEND) campaign")
     direction: Literal["+0.05", "-0.05"] = Field("+0.05", description="Step the CPC ceiling up or down by 0.05 EUR")
 
 class CampaignTargetingRecord(BaseModel):

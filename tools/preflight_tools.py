@@ -73,6 +73,10 @@ def _check_outside_changes(start: datetime, now: datetime, source: str) -> Prefl
     if isinstance(result, ServiceResult):
         return PreflightCheck(name="OUTSIDE_CHANGES", status="UNAVAILABLE",
                               summary=f"journal not readable: {result.error.code}: {_cut(result.error.message)}")
+    if result["verdict"] == "NO_AUDIT_LOG" and preflight.read_checkpoint() is None:
+        # a new installation: no journal and no check was ever accepted. A journal that disappears later still stops the session
+        return PreflightCheck(name="OUTSIDE_CHANGES", status="INFO",
+                              summary="first run: there is no journal yet; from now on every call is logged and compared with Google's change history")
     if result["verdict"] == "NO_AUDIT_LOG":
         return PreflightCheck(name="OUTSIDE_CHANGES", status="UNAVAILABLE",
                               summary="no journal to compare Google's change history with: changes made around the MCP cannot be seen")

@@ -25,7 +25,7 @@ class RemoveNegativeKeywordRequest(BaseModel):
     match_type: Optional[Literal["EXACT", "PHRASE", "BROAD"]] = Field(None, description="Required when the same text exists with several match types")
 
 class ApplyNegativeShieldRequest(BaseModel):
-    campaign_id: str = Field(..., description="Target Campaign ID")
+    campaign_id: str = Field(..., pattern=r"^\d{1,20}$", description="Target Campaign ID")
     language: Literal["de", "fr", "es"] = Field(..., description="Target language shield")
     negative_words: Optional[List[str]] = Field(default=None, description="Optional custom negative words to append")
 

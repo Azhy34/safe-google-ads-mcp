@@ -149,16 +149,28 @@ def drop_cached_client(login_id: str = None) -> None:
         else:
             _CLIENTS.pop(_login_key(login_id), None)
 
-def _build_client(login_key: str) -> GoogleAdsClient:
+def _credentials(login_key: str) -> dict:
+    """
+    What the library needs to connect. A login id is sent only when there is one: the library refuses an empty text, and an
+    account without a manager needs none. Google retired developer tokens on 2026-09-09, access now belongs to the Google
+    Cloud project of the OAuth client: without a token the library is told not to send that header.
+    """
+    developer_token = os.environ.get('GOOGLE_ADS_DEVELOPER_TOKEN') or None
     credentials = {
-        'developer_token': os.environ.get('GOOGLE_ADS_DEVELOPER_TOKEN'),
+        'developer_token': developer_token,  # the library insists on the key, not on a value
         'refresh_token': os.environ.get('GOOGLE_ADS_REFRESH_TOKEN'),
         'client_id': os.environ.get('GOOGLE_ADS_CLIENT_ID'),
         'client_secret': os.environ.get('GOOGLE_ADS_CLIENT_SECRET'),
-        'login_customer_id': login_key,
         'use_proto_plus': True
     }
-    client = GoogleAdsClient.load_from_dict(credentials)
+    if login_key:
+        credentials['login_customer_id'] = login_key
+    if developer_token is None:
+        credentials['use_cloud_org_for_api_access'] = True
+    return credentials
+
+def _build_client(login_key: str) -> GoogleAdsClient:
+    client = GoogleAdsClient.load_from_dict(_credentials(login_key))
     original_get_service = client.get_service
 
     def get_service(name, *args, interceptors=None, **kwargs):

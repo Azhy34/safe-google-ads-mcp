@@ -1,4 +1,4 @@
-# Google Ads management tool for AI agents: an MCP server with one ready tool per task
+# Google Ads MCP server: manage your ad account with an AI agent, one ready tool per task and budget caps in code
 
 **Manage your Google Ads account with Claude or another AI agent, without letting the model guess API calls. Every tool is a
 finished task, such as "audit this ad group" or "change the daily budget", and code checks the budget and bid limits, including a daily cap
@@ -8,7 +8,7 @@ If you connect an agent to raw Google Ads API access, it has to write the querie
 right order. Each of these steps is a place where a model can make something up. Here that work is already done in Python: the
 agent picks the task and fills in a few checked parameters.
 
-This is a complete, self-hosted setup: 68 tools, 10 step-by-step playbooks, your own business rules, and a log and trace of
+This is a complete, self-hosted Google Ads management tool with guardrails: 68 tools, 10 step-by-step playbooks, your own business rules, and a log and trace of
 every call. It works alongside the GA4 of your site, so the agent sees both the ads and what visitors do after the click. It is
 not tied to any shop or industry. Your accounts, sites, countries and forbidden words live in one settings file.
 
@@ -47,7 +47,7 @@ Jump to: [why one tool per task](#why-one-tool-per-task-instead-of-raw-google-ad
 
 What this gives you:
 
-- **Less to make up.** There is no free-form query tool. The format of IDs, the amounts and the texts are checked before a request goes to Google.
+- **Less to make up.** There is no free-form query tool. The format of IDs, the amounts and the ad texts are checked before a request goes to Google.
 - **Answers ready for a decision.** The audit tools calculate the numbers and flag the problems in code, so the model has
   less arithmetic to do.
 - **The right order.** The playbooks tell the agent which tools to use for a task, and in which order.
@@ -82,37 +82,54 @@ which one is missing. A half-built group can't quietly spend your budget this wa
 
 ## How to connect Google Ads to Claude Code
 
-**1. Get Google Ads API access:** a [developer token](https://developers.google.com/google-ads/api/docs/get-started/dev-token)
-and [OAuth credentials](https://developers.google.com/google-ads/api/docs/oauth/overview) with a refresh token.
+**1. Get Google Ads API access.** You no longer need a developer token: Google
+[retired them in September 2026](https://developers.google.com/google-ads/api/docs/api-policy/developer-token).
+
+- [Enable the Google Ads API](https://developers.google.com/google-ads/api/docs/oauth/cloud-project#enable-api) in your Google
+  Cloud project. This gives access to test accounts.
+- For a real account, apply for
+  [Explorer access](https://developers.google.com/google-ads/api/docs/api-policy/access-levels#explorer-access) in the same project.
+  Keyword ideas, search volumes and invoices need Basic access.
+- Create an OAuth client of the type "Desktop app" and
+  [get a refresh token](https://developers.google.com/google-ads/api/docs/client-libs/python/authentication#single-user-tokens).
 
 **2. Install the server**
 ```bash
 git clone https://github.com/Azhy34/safe-google-ads-mcp.git
 cd safe-google-ads-mcp
+python -m venv .venv
+source .venv/bin/activate                           # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env                                # fill in your credentials
+cp .env.example .env                                # OAuth client, refresh token, account ID
 cp config/policy.json config/policy.local.json      # your rules; both files are ignored by git
 ```
 
 **3. Connect your AI client.** Claude Code:
 ```bash
-claude mcp add safe-google-ads -- python /absolute/path/to/safe-google-ads-mcp/server.py
+claude mcp add safe-google-ads -- /absolute/path/to/safe-google-ads-mcp/.venv/bin/python /absolute/path/to/safe-google-ads-mcp/server.py
 ```
+This adds it to the current project. Add `--scope user` after `mcp add` to use it in all projects. To remove it:
+`claude mcp remove safe-google-ads`.
+
 Claude Desktop, Cursor and other clients:
 ```json
 {
   "mcpServers": {
     "safe-google-ads": {
-      "command": "python",
+      "command": "/absolute/path/to/safe-google-ads-mcp/.venv/bin/python",
       "args": ["/absolute/path/to/safe-google-ads-mcp/server.py"]
     }
   }
 }
 ```
-If you installed the packages in a virtual environment, use the full path of its `python`.
+On Windows the path of Python is `.venv\Scripts\python.exe`. In JSON, write each backslash twice.
 
-**4. Try it:** "Run the preflight check, then audit my campaigns." Every key of the policy file is explained in
-[docs/POLICY.md](docs/POLICY.md).
+**4. Try it:** "Run the preflight check, then audit my campaigns." The check looks for errors and for changes made outside the
+server. If it finds something, the agent shows it to you and waits for your OK.
+
+Your own rules go into `config/policy.local.json`, every key is explained in [docs/POLICY.md](docs/POLICY.md). The Merchant Center
+tools also need the Google Cloud CLI and a service account that may read your Merchant Center
+(`account.merchant_service_account`).
 
 ## How it stops an AI agent from overspending
 
@@ -126,10 +143,20 @@ refused before it reaches Google:
 | Create a campaign | daily budget 1 to 50 EUR, CPC ceiling 0.10 to 3.00 EUR |
 | Move the CPC ceiling (Maximize Clicks) | 0.05 EUR per call, always between 0.10 and 3.00 EUR |
 | Set an ad group bid (Manual CPC only) | 0.05 to 3.00 EUR |
+| Audience bid adjustment | 0.1x to 10x. It multiplies the bid, so the final bid can be above 3.00 EUR |
 | New Shopping campaign | always created paused |
 | New Search campaign | paused unless the agent asks for "enabled" |
-| Your own rules | allowed hosts, URL rules, banned words, target countries (policy file) |
+| Your own rules (policy file) | allowed sites for assets, URL rules for ads, banned words in sitelinks, callouts and edited headlines, countries that `set_campaign_location` may add |
 | Start of a session | account tools refuse to work until the log check has passed |
+
+Example: two campaigns are running with 40 EUR and 30 EUR a day, and the agent tries to raise the first one to 90 EUR. This is
+the answer it gets (from a test account with made-up data):
+
+```text
+ACCOUNT_BUDGET_CAP: The daily budgets of all enabled campaigns would be 120.00 EUR (now 70.00 EUR),
+above the account cap of 100.00 EUR. Nothing was changed. Lower or pause another campaign, or let
+the owner raise ads.max_account_daily_budget_eur in the policy file.
+```
 
 **What it does not do:**
 
@@ -137,6 +164,7 @@ refused before it reaches Google:
   the account.
 - Some tools have a dry run (Shopping campaigns, dates, renaming, promotions, images, headline pinning). Budget changes
   and switching a campaign on or off take effect at once.
+- `auto_fix_collisions_and_dupes` pauses all duplicate keywords it finds in one call, without a preview.
 - The account cap counts daily budgets, not money already spent. On a single day Google may spend up to twice a daily budget.
   Campaigns with a total budget for a fixed period are not counted.
 - The cap stops this server. It can't stop a person or another tool from raising a budget in Google Ads.
@@ -164,7 +192,8 @@ suggest what to fix first."
 
 An AI agent can say "done" when nothing was changed. These checks show what really happened:
 
-- **Audit log:** every tool call goes to `logs/audit.jsonl` with its arguments, result and duration. Secrets are removed.
+- **Audit log:** every tool call goes to `logs/audit.jsonl` with its arguments, status and duration. For
+  changes it also keeps the result. Secrets are removed.
 - **Tracing:** each call has a W3C trace id. With Google Cloud set up (optional), Cloud Trace shows how long Google Ads took
   and how long the server took.
 - **Reconciliation:** `verify_changes_logged` compares the log with Google's own change history, so a change made by hand or by
@@ -365,7 +394,7 @@ connect your account, write your business rules, add GA4 and show your team how 
 pip install pytest
 python -m unittest discover -s tests
 ```
-The 344 tests run offline with a fictional advertiser and never touch your account.
+The 349 tests run offline with a fictional advertiser and never touch your account.
 
 ## More
 
