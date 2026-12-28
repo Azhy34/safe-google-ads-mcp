@@ -18,6 +18,7 @@ not tied to any shop or industry. Your accounts, sites, countries and forbidden 
 - you want an AI audit of your Google Ads account: wasted spend, weak ads, missing negative keywords
 - you want to change budgets, bids, keywords and ads from a chat, within fixed limits
 - you want to check that Merchant Center is ready and create a Shopping campaign (always created paused)
+- you want the agent to show what is missing in a campaign, an ad group or an ad before it starts spending
 - you want to combine ad data, landing pages and GA4 in one analysis
 - you need an audit log and tracing: what the agent changed, how long it took, and what was changed outside of it
 
@@ -52,6 +53,23 @@ What this gives you:
 
 The model can still choose the wrong task or draw a wrong conclusion. That is what the limits, the log and the permission prompts
 of your AI client are for.
+
+## How the agent sees what is still missing
+
+A Google Ads campaign has a lot of parts to fill in: budget, bids, countries, keywords, 15 headlines, 4 descriptions, sitelinks,
+images, negative keywords. An agent that doesn't see a gap will tell you that everything is ready. So the server checks each
+level in code and names what is missing:
+
+| Level | What it reports | Tool |
+|---|---|---|
+| Campaign | wrong setup, very low budget, no CPC ceiling, weak list of negative keywords | `audit_campaign_4level_shield` |
+| Ad group | no exact keywords, useful search terms not added yet, keywords that compete with another group | `get_ad_group_audit_brief` |
+| Ad | how many headlines and descriptions are missing, top keywords not used in the ad | both tools above |
+| Assets | missing sitelinks, images, callouts, snippets and promotions | `get_campaign_assets_overview` |
+| Shopping | what blocks the start, in Google Ads and in Merchant Center | `check_shopping_readiness` |
+
+It also stops unfinished work: `set_ad_group_status` refuses to switch on an ad group without an active keyword and an active ad, and says
+which one is missing. A half-built group can't quietly spend your budget this way.
 
 ## What you can ask
 
@@ -140,11 +158,15 @@ suggest what to fix first."
 
 ## How to trace what the AI agent did
 
+An AI agent can say "done" when nothing was changed. These checks show what really happened:
+
 - **Audit log:** every tool call goes to `logs/audit.jsonl` with its arguments, result and duration. Secrets are removed.
 - **Tracing:** each call has a W3C trace id. With Google Cloud set up (optional), Cloud Trace shows how long Google Ads took
   and how long the server took.
 - **Reconciliation:** `verify_changes_logged` compares the log with Google's own change history, so a change made by hand or by
   another script stands out.
+- **Read-back:** many tools read the object from Google again after a change, for example ad group status, campaign dates,
+  names, headlines and images. The agent reports what Google saved, not what it asked for.
 - **Order of work:** `evaluate_agent_process` checks that the agent read before it changed something, and verified after.
 
 Details and an example trace: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -303,6 +325,7 @@ tools off, keep only the groups you use, for example the audit tools.
 **Does this stop hallucinations?**
 Not completely. It takes away the places where they do the most damage: invented fields, malformed IDs and amounts outside
 the limits. A valid ID of the wrong campaign still gets through, so read the permission prompt before you approve a change.
+More on the topic: [how to measure and reduce the AI hallucination rate](https://azhyshchev.de/articles/ai-hallucination-rate-llm-evaluation/).
 
 **Can I only audit and change nothing?**
 There is no read-only switch. Deny the tools that change the account in the permission settings of your AI client.
@@ -329,6 +352,7 @@ connect your account, write your business rules, add GA4 and show your team how 
 - [Google Ads MCP: safe AI agent setup](https://azhyshchev.de/articles/google-ads-mcp-ai-agent/) (English)
 - [Google Ads Kosten senken mit KI-Agent](https://azhyshchev.de/de/artikel/google-ads-kosten-ki-agent/) (Deutsch)
 - [One control panel for every ad channel you run](https://azhyshchev.de/articles/ai-google-ads-management/) (English)
+- [AI hallucination rate: how to measure and reduce it](https://azhyshchev.de/articles/ai-hallucination-rate-llm-evaluation/) (English)
 - [The project on my LinkedIn profile](https://www.linkedin.com/in/azhyshchev/details/projects/)
 
 ## Tests
