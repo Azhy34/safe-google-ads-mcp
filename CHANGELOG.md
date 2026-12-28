@@ -14,6 +14,7 @@ All notable changes to `safe-google-ads-mcp`. Dates are ISO. Tool names are the 
 - Developer tokens are optional. Google retired them on 2026-09-09; without one the server connects through the Google Cloud project.
 - An account without a manager (MCC) account could not connect: an empty `GOOGLE_ADS_LOGIN_CUSTOMER_ID` was sent as an invalid ID.
 - The first log check of a new installation no longer blocks the ad tools. A journal that disappears later still does.
+- The tests no longer read `.env`: they failed in a clone that was already set up.
 - Budget, status, CPC ceiling, ad group bid and negative list tools refuse a campaign or ad group ID that is not a number.
 
 ### Upgrade note
