@@ -18,12 +18,12 @@ All 68 tools are organized into 6 operational levels matching Google Ads account
 ### Level 1. Campaigns, Budgets & Bid Ladders (11 tools)
 8. `get_campaigns()` — Lists all campaigns, serving statuses, portfolio bidding strategies, daily budgets, and CPC ceilings.
 9. `get_campaign_details(campaign_id="...")` — Detailed campaign card: exact CPC ceiling, daily budget, network settings, and dayparting.
-10. `toggle_campaign_status(campaign_id="...", enabled=True/False)` — Pauses or enables a campaign.
+10. `toggle_campaign_status(campaign_id="...", enabled=True/False)` — Pauses or enables a campaign and reads it back; enabling above the account cap is refused.
 11. `set_campaign_dates(campaign_id="...", end_date="...", start_date=None, clear_end_date=False, dry_run=False)` — Sets or clears campaign start/end dates via explicit `update_mask` and verifies via read-back (`2037-12-30` sentinel to clear).
 12. `set_campaign_location(campaign_id="...", geo_target_id=2276, enabled=True/False)` — Switches one country on or off inside an existing campaign (adds or removes the location criterion). **Safeguards:** never removes the last targeted country; only the IDs in `geo.allowed_target_ids` when the policy lists any; answers with the targeting Google holds after the change.
 13. `create_shopping_campaign(name="...", offers=[...], budget_eur=5.0, cpc_ceiling_eur=0.50, dry_run=False)` — Creates a Standard Shopping campaign on the Merchant Center feed: always PAUSED, Maximize Clicks with a ceiling, Google search only, one ad group with one product ad. Products are a deliberate choice (`offers`, or an explicit `all_products=True`); `dry_run=True` validates with Google and writes nothing; refuses when `check_shopping_readiness` is `BLOCKED`.
 14. `set_shopping_product_selection(ad_group_id="...", offers=[...], cpc_ceiling_eur=None, dry_run=False)` — Atomically updates the `LISTING_GROUP` product partition tree in an existing Shopping ad group to include only the chosen eligible offers (`validate_only` when `dry_run=True`), excluding all other feed products.
-15. `set_campaign_daily_budget(campaign_id="...", budget_eur=10.0)` — Sets daily budget with bounded validation.
+15. `set_campaign_daily_budget(campaign_id="...", budget_eur=10.0)` — Sets the daily budget (1 to 100 EUR, within the account cap of the policy) and reads it back.
 16. `step_bid_threshold(campaign_id="...", direction="+0.05"/"-0.05")` — Steps campaign CPC ceiling strictly by `±0.05 EUR`.
 17. `create_search_campaign(...)` — Creates search campaign with clean network settings (Display/Search Partners OFF) and dayparting schedule.
 18. `get_campaign_targeting_overview(campaign_id="...")` — Audits geo-targeting, language settings, devices, and active ad schedules.

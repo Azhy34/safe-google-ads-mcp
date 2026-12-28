@@ -20,7 +20,8 @@
     "default_geo": [],
     "default_language": [],
     "priority_campaign_marker": "",
-    "schedule_windows": []
+    "schedule_windows": [],
+    "max_account_daily_budget_eur": 100
   },
   "site": {
     "allowed_hosts": [],

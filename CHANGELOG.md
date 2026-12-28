@@ -2,6 +2,18 @@
 
 All notable changes to `safe-google-ads-mcp`. Dates are ISO. Tool names are the MCP tool names.
 
+## 1.4.0 - 2026-12-28
+
+### Added
+- Account-wide budget cap: the daily budgets of all enabled campaigns together may not pass `ads.max_account_daily_budget_eur`
+  (default 100 EUR). Checked by `set_campaign_daily_budget`, `toggle_campaign_status` and `create_search_campaign`, before
+  anything is written. Refusal code: `ACCOUNT_BUDGET_CAP`.
+- `set_campaign_daily_budget` and `toggle_campaign_status` read the result back from Google and answer `NOT_APPLIED` when it differs.
+
+### Upgrade note
+- If your enabled campaigns already add up to more than 100 EUR a day, set `ads.max_account_daily_budget_eur` in your policy
+  file. Until then the server refuses to raise budgets or to switch on more campaigns. `0` switches the cap off.
+
 ## 1.3.1 - 2026-12-28
 
 ### Fixed

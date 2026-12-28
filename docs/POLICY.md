@@ -48,7 +48,8 @@ A tool that needs something the policy does not give it refuses instead of guess
     "default_geo": [],
     "default_language": [],
     "priority_campaign_marker": "",
-    "schedule_windows": []
+    "schedule_windows": [],
+    "max_account_daily_budget_eur": 100
   },
   "negatives": { "packs": {} },
   "site": { "allowed_hosts": [], "forbidden_terms": [], "asset_name_prefix": "Site image" },
@@ -70,6 +71,7 @@ A tool that needs something the policy does not give it refuses instead of guess
 | `ads.default_geo`, `ads.default_language` | `create_search_campaign` | Default geo target and language constant IDs of a new Search campaign |
 | `ads.schedule_windows` | `create_search_campaign`, `create_shopping_campaign` | Daily ad schedule: a list of `[start_hour, end_hour]` windows (0 to 24) applied to every day of the week, for example `[[8, 24], [0, 1]]` keeps 01:00 to 08:00 closed. Empty: no schedule, ads run all day |
 | `negatives.packs` | `apply_negative_shield` | Negative keyword packs per language code (`de`, `fr`, `es`): `{"de": ["amazon", "kostenlos", ...]}`. The shipped policy carries a small generic pack (marketplaces, freebies, DIY, research words); put the niche words of your own business in your policy. A language without a pack is refused |
+| `ads.max_account_daily_budget_eur` | `set_campaign_daily_budget`, `toggle_campaign_status`, `create_search_campaign` | Cap on the sum of the daily budgets of all enabled campaigns, in EUR. Default 100; a file without this key also gets 100. A change that raises the sum above the cap is refused (`ACCOUNT_BUDGET_CAP`); lowering a budget and pausing always work. A shared budget counts once, campaigns with a total budget for a fixed period are not counted. `0` switches the cap off |
 | `ads.priority_campaign_marker` | `auto_fix_collisions_and_dupes` | Text in the name of the campaigns whose keywords win; duplicates in all other campaigns are paused |
 | `site.allowed_hosts` | sitelinks, `create_image_asset` | The only hosts your site tools may use (exact host names, `https` only) |
 | `site.forbidden_terms` | sitelinks, callouts | Words refused in sitelink texts and URLs and in callouts (case-insensitive substrings) |

@@ -186,7 +186,8 @@ def get_campaign_details(campaign_id: str) -> str:
 @mcp_tool()
 def toggle_campaign_status(campaign_id: str, enabled: bool) -> str:
     """
-    Enable or pause a campaign by ID. Uses official sparse update_mask.
+    Enable or pause a campaign by ID and read the status back. Enabling is refused (ACCOUNT_BUDGET_CAP) when the daily
+    budgets of all enabled campaigns would pass the account cap of the policy (ads.max_account_daily_budget_eur).
     """
     req, rejected = build_request("update_campaign_status", CampaignStatusUpdateRequest, campaign_id=campaign_id, enabled=enabled)
     if rejected:
@@ -198,7 +199,8 @@ def toggle_campaign_status(campaign_id: str, enabled: bool) -> str:
 @mcp_tool()
 def set_campaign_daily_budget(campaign_id: str, budget_eur: float) -> str:
     """
-    Updates campaign daily budget in EUR with bounds validation (1.00 - 100.00 EUR).
+    Updates campaign daily budget in EUR with bounds validation (1.00 - 100.00 EUR) and reads it back. Refused
+    (ACCOUNT_BUDGET_CAP) when the budgets of all enabled campaigns would pass the account cap of the policy.
     """
     req, rejected = build_request("update_campaign_budget", CampaignBudgetUpdateRequest, campaign_id=campaign_id, budget_eur=budget_eur)
     if rejected:

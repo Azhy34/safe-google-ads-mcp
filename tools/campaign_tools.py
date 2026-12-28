@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 from google.api_core import protobuf_helpers
 
 # Add root of google-ads to sys.path
@@ -127,52 +127,127 @@ def get_campaign_detail(campaign_id: str, customer_id: str = CUSTOMER_ID) -> Opt
         )
     return None
 
+def _refusal(code: str, message: str, campaign_id: str, field: str) -> ServiceResult:
+    """A refusal of the shield (not a bug): typed, so the health report does not count it as a crash."""
+    return ServiceResult(
+        success=False,
+        error=ApiError(code=code, message=message, trigger=campaign_id, field_path=[field]),
+        telemetry=Telemetry(latency_ms=0.0))
+
+def _enabled_budgets(ga_service, customer_id: str) -> Dict[str, int]:
+    """Daily budgets (micros) behind the ENABLED campaigns, by budget resource: a shared budget counts once."""
+    rows = ga_service.search(customer_id=customer_id, query="""
+        SELECT campaign.id, campaign_budget.resource_name, campaign_budget.amount_micros
+        FROM campaign
+        WHERE campaign.status = 'ENABLED'
+    """)
+    return {row.campaign_budget.resource_name: row.campaign_budget.amount_micros or 0 for row in rows}
+
+def _over_account_cap(ga_service, customer_id: str, budget_resource: Optional[str], new_micros: int, activates: bool) -> Optional[str]:
+    """
+    Why this change would break the cap of the policy (ads.max_account_daily_budget_eur), or None when it is fine.
+    Only a change that raises the total is refused: a total above the cap can always be lowered.
+    activates: the campaign starts to spend with this change. budget_resource None = a budget that does not exist yet.
+    """
+    cap_eur = policy.max_account_daily_budget_eur()
+    if not cap_eur:
+        return None
+    budgets = _enabled_budgets(ga_service, customer_id)
+    if budget_resource not in budgets and not activates:
+        return None  # nothing enabled uses this budget: it is checked when the campaign is enabled
+    before = sum(budgets.values())
+    after = before - budgets.get(budget_resource, 0) + new_micros
+    if after <= eur_to_micros(cap_eur) or after <= before:
+        return None
+    return (f"The daily budgets of all enabled campaigns would be {after / 1e6:.2f} EUR (now {before / 1e6:.2f} EUR), above the "
+            f"account cap of {cap_eur:.2f} EUR. Nothing was changed. Lower or pause another campaign, or let the owner raise "
+            "ads.max_account_daily_budget_eur in the policy file.")
+
+def _campaign_with_budget(ga_service, customer_id: str, campaign_id: str):
+    rows = list(ga_service.search(customer_id=customer_id, query=f"""
+        SELECT campaign.id, campaign.name, campaign.status, campaign_budget.resource_name, campaign_budget.amount_micros
+        FROM campaign
+        WHERE campaign.id = {campaign_id}
+        LIMIT 1
+    """))
+    return rows[0] if rows else None
+
 @handle_google_ads_errors
 def update_campaign_status(req: CampaignStatusUpdateRequest, customer_id: str = CUSTOMER_ID) -> str:
     """
-    Safely mutates campaign status using official sparse update_mask.
+    Pauses or enables a campaign using the official sparse update_mask.
+    Enabling is refused when the daily budgets of all enabled campaigns would pass the account cap of the policy;
+    pausing is never blocked. The status is read back: the answer is what Google holds.
     """
     client = get_ads_client()
+    ga_service = client.get_service("GoogleAdsService")
     campaign_service = client.get_service("CampaignService")
-    
+
+    if req.enabled:
+        row = _campaign_with_budget(ga_service, customer_id, req.campaign_id)
+        if row is None:
+            raise ValueError(f"Campaign {req.campaign_id} not found.")
+        budget = row.campaign_budget
+        reason = _over_account_cap(ga_service, customer_id, budget.resource_name, budget.amount_micros or 0, activates=True)
+        if reason:
+            return _refusal("ACCOUNT_BUDGET_CAP", reason, req.campaign_id, "enabled")
+
     operation = client.get_type("CampaignOperation")
     campaign = operation.update
     campaign.resource_name = campaign_service.campaign_path(customer_id, req.campaign_id)
-    
+
     status_enum = client.enums.CampaignStatusEnum
     campaign.status = status_enum.ENABLED if req.enabled else status_enum.PAUSED
     operation.update_mask.CopyFrom(protobuf_helpers.field_mask(None, campaign._pb))
-    
+
     campaign_service.mutate_campaigns(customer_id=customer_id, operations=[operation])
+
     state = "ENABLED" if req.enabled else "PAUSED"
-    return f"Campaign {req.campaign_id} successfully set to {state}."
+    back = _campaign_with_budget(ga_service, customer_id, req.campaign_id)
+    actual = back.campaign.status.name if back else "UNKNOWN"
+    if actual != state:
+        return _refusal("NOT_APPLIED", f"Google accepted the change, but campaign {req.campaign_id} reads back as {actual}, not {state}.",
+                        req.campaign_id, "enabled")
+    return f"Campaign {req.campaign_id} is now {state} (read back from Google)."
 
 @handle_google_ads_errors
 def update_campaign_budget(req: CampaignBudgetUpdateRequest, customer_id: str = CUSTOMER_ID) -> str:
     """
-    Safely updates daily campaign budget in EUR using official sparse update_mask.
+    Updates the daily campaign budget in EUR using the official sparse update_mask.
+    Refused when the daily budgets of all enabled campaigns would pass the account cap of the policy.
+    The amount is read back: the answer is what Google holds.
     """
     client = get_ads_client()
     ga_service = client.get_service("GoogleAdsService")
     budget_service = client.get_service("CampaignBudgetService")
-    
-    # 1. Fetch budget resource name
-    query = f"SELECT campaign.campaign_budget FROM campaign WHERE campaign.id = {req.campaign_id} LIMIT 1"
-    res = list(ga_service.search(customer_id=customer_id, query=query))
-    if not res:
+
+    row = _campaign_with_budget(ga_service, customer_id, req.campaign_id)
+    if row is None:
         raise ValueError(f"Campaign {req.campaign_id} not found.")
-    
-    budget_resource_name = res[0].campaign.campaign_budget
-    
-    # 2. Mutate budget
+    budget_resource_name = row.campaign_budget.resource_name
+    old_micros = row.campaign_budget.amount_micros or 0
+    new_micros = eur_to_micros(req.budget_eur)
+
+    reason = _over_account_cap(ga_service, customer_id, budget_resource_name, new_micros, activates=False)
+    if reason:
+        return _refusal("ACCOUNT_BUDGET_CAP", reason, req.campaign_id, "budget_eur")
+
     operation = client.get_type("CampaignBudgetOperation")
     budget = operation.update
     budget.resource_name = budget_resource_name
-    budget.amount_micros = eur_to_micros(req.budget_eur)
+    budget.amount_micros = new_micros
     operation.update_mask.CopyFrom(protobuf_helpers.field_mask(None, budget._pb))
-    
+
     budget_service.mutate_campaign_budgets(customer_id=customer_id, operations=[operation])
-    return f"Campaign {req.campaign_id} budget updated to {req.budget_eur:.2f} EUR/day."
+
+    back = _campaign_with_budget(ga_service, customer_id, req.campaign_id)
+    actual = back.campaign_budget.amount_micros if back else None
+    if actual != new_micros:
+        stored = "nothing" if actual is None else f"{actual / 1e6:.2f} EUR"
+        return _refusal("NOT_APPLIED", f"Google accepted the change, but the budget of campaign {req.campaign_id} reads back as {stored}, "
+                        f"not {new_micros / 1e6:.2f} EUR.", req.campaign_id, "budget_eur")
+    return (f"Campaign {req.campaign_id} budget is now {actual / 1e6:.2f} EUR/day (was {old_micros / 1e6:.2f} EUR/day, "
+            "read back from Google).")
 
 @handle_google_ads_errors
 def step_campaign_cpc_ceiling(req: CampaignCeilingStepRequest, customer_id: str = CUSTOMER_ID) -> str:
@@ -316,7 +391,12 @@ def create_search_campaign(req: CreateSearchCampaignRequest, customer_id: str = 
     """
     import time
     client = get_ads_client()
-    
+
+    if req.status == "ENABLED":
+        reason = _over_account_cap(client.get_service("GoogleAdsService"), customer_id, None, eur_to_micros(req.budget_eur), activates=True)
+        if reason:
+            return _refusal("ACCOUNT_BUDGET_CAP", reason, req.name, "budget_eur")
+
     # 1. Create Dedicated Budget
     budget_service = client.get_service("CampaignBudgetService")
     budget_op = client.get_type("CampaignBudgetOperation")

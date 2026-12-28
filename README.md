@@ -1,7 +1,8 @@
 # Google Ads management tool for AI agents: an MCP server with one ready tool per task
 
 **Manage your Google Ads account with Claude or another AI agent, without letting the model guess API calls. Every tool is a
-finished task, such as "audit this ad group" or "change the daily budget", and code checks the budget and bid limits.**
+finished task, such as "audit this ad group" or "change the daily budget", and code checks the budget and bid limits, including a daily cap
+for the whole account.**
 
 If you connect an agent to raw Google Ads API access, it has to write the queries, pick the fields and put many small calls in the
 right order. Each of these steps is a place where a model can make something up. Here that work is already done in Python: the
@@ -120,7 +121,8 @@ refused before it reaches Google:
 
 | Action | Limit |
 |---|---|
-| Change a daily budget | 1 to 100 EUR |
+| All enabled campaigns together | 100 EUR a day in total by default; you set the number in the policy file |
+| Change the daily budget of one campaign | 1 to 100 EUR |
 | Create a campaign | daily budget 1 to 50 EUR, CPC ceiling 0.10 to 3.00 EUR |
 | Move the CPC ceiling (Maximize Clicks) | 0.05 EUR per call, always between 0.10 and 3.00 EUR |
 | Set an ad group bid (Manual CPC only) | 0.05 to 3.00 EUR |
@@ -135,7 +137,9 @@ refused before it reaches Google:
   the account.
 - Some tools have a dry run (Shopping campaigns, dates, renaming, promotions, images, headline pinning). Budget changes
   and switching a campaign on or off take effect at once.
-- The limits apply to one call. Nothing caps the number of calls or the total of several budgets.
+- The account cap counts daily budgets, not money already spent. On a single day Google may spend up to twice a daily budget.
+  Campaigns with a total budget for a fixed period are not counted.
+- The cap stops this server. It can't stop a person or another tool from raising a budget in Google Ads.
 - Limits are written for accounts in EUR.
 
 ## How to analyze Google Ads together with GA4 and landing pages
@@ -165,8 +169,8 @@ An AI agent can say "done" when nothing was changed. These checks show what real
   and how long the server took.
 - **Reconciliation:** `verify_changes_logged` compares the log with Google's own change history, so a change made by hand or by
   another script stands out.
-- **Read-back:** many tools read the object from Google again after a change, for example ad group status, campaign dates,
-  names, headlines and images. The agent reports what Google saved, not what it asked for.
+- **Read-back:** after a change of a daily budget, a campaign or ad group status, campaign dates, names, headlines or images,
+  the tool reads the object from Google again. The agent reports what Google saved, not what it asked for.
 - **Order of work:** `evaluate_agent_process` checks that the agent read before it changed something, and verified after.
 
 Details and an example trace: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -198,8 +202,8 @@ Details and an example trace: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | `get_campaign_details` | Budget, delivery and bidding settings of one campaign. | no |
 | `get_campaign_targeting_overview` | Countries, languages, ad schedule, devices and networks of a campaign. | no |
 | `create_search_campaign` | Creates a Search campaign with an ad group and keywords, paused by default. | yes |
-| `toggle_campaign_status` | Switches a campaign on or off. | yes |
-| `set_campaign_daily_budget` | Changes the daily budget, from 1 to 100 EUR. | yes |
+| `toggle_campaign_status` | Switches a campaign on or off. Refuses to switch on above the account cap. | yes |
+| `set_campaign_daily_budget` | Changes the daily budget, from 1 to 100 EUR and within the account cap. | yes |
 | `step_bid_threshold` | Moves the CPC ceiling of a Maximize Clicks campaign by 0.05 EUR. | yes |
 | `set_campaign_location` | Switches one country on or off. The last country can't be removed. | yes |
 | `set_campaign_dates` | Sets or clears the start and end dates. | yes |
@@ -361,7 +365,7 @@ connect your account, write your business rules, add GA4 and show your team how 
 pip install pytest
 python -m unittest discover -s tests
 ```
-The 320 tests run offline with a fictional advertiser and never touch your account.
+The 344 tests run offline with a fictional advertiser and never touch your account.
 
 ## More
 

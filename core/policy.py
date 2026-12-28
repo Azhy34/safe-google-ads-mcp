@@ -14,6 +14,7 @@ means no URL is checked. See docs/POLICY.md for every key.
 """
 import copy
 import json
+import math
 import os
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -34,7 +35,7 @@ DEFAULTS: Dict[str, Any] = {
         "planner_fallback": {"login_customer_id": "", "customer_id": ""},
     },
     "ads": {"url_rules": [], "display_paths": ["Shop", "Sale"], "default_geo": [], "default_language": [], "priority_campaign_marker": "",
-            "schedule_windows": []},
+            "schedule_windows": [], "max_account_daily_budget_eur": 100.0},
     "negatives": {"packs": {}},
     "site": {"allowed_hosts": [], "forbidden_terms": [], "asset_name_prefix": "Site image"},
     "shopping": {"name_prefix": "", "default_geo": [2276], "default_ad_group_name": "All products"},
@@ -74,7 +75,8 @@ def _merge(base: Dict[str, Any], extra: Dict[str, Any], where: str = "") -> Dict
             # an empty default object is a free-form map (negatives.packs: language code -> words), checked in _check
             merged[key] = copy.deepcopy(value) if not base[key] else _merge(base[key], value, f"{where}{key}.")
         else:
-            if not isinstance(value, type(base[key])):
+            whole_number = isinstance(base[key], float) and type(value) is int  # JSON writes 100, not 100.0
+            if not isinstance(value, type(base[key])) and not whole_number:
                 raise PolicyError(f"policy key '{where}{key}' must be {type(base[key]).__name__}")
             merged[key] = copy.deepcopy(value)
     return merged
@@ -90,6 +92,9 @@ def _check(policy: Dict[str, Any]) -> None:
     for name in ("default_geo", "default_language"):
         if not all(isinstance(item, int) and item > 0 for item in policy["ads"][name]):
             raise PolicyError(f"ads.{name} must be a list of geo/language constant IDs")
+    cap = policy["ads"]["max_account_daily_budget_eur"]
+    if not math.isfinite(cap) or cap < 0:
+        raise PolicyError("ads.max_account_daily_budget_eur must be a number of EUR, 0 or more (0 = no cap)")
     for window in policy["ads"]["schedule_windows"]:
         if (not isinstance(window, list) or len(window) != 2 or not all(isinstance(h, int) for h in window)
                 or not 0 <= window[0] < window[1] <= 24):
@@ -206,6 +211,11 @@ def display_paths() -> Tuple[str, str]:
 def schedule_windows() -> List[Tuple[int, int]]:
     """Daily ad schedule windows (start hour, end hour) applied to every day of the week; [] = no schedule, all day."""
     return [(start, end) for start, end in _load()["ads"]["schedule_windows"]]
+
+
+def max_account_daily_budget_eur() -> float:
+    """Cap on the sum of the daily budgets of all enabled campaigns, in EUR; 0 = no cap."""
+    return _load()["ads"]["max_account_daily_budget_eur"]
 
 
 def negative_pack(language: str) -> List[str]:
