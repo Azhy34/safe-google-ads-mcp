@@ -1,15 +1,20 @@
-# Google Ads MCP server: a ready tool for AI agents to manage your ads, with budget limits and tracing
+# Google Ads management tool for AI agents: an MCP server with one ready tool per task
 
-**Ask an AI agent what is wasting money in your Google Ads account, and let it fix the problem. Limits on budgets and bids
-are checked by code, so a wrong decision of the model can't set a 500 EUR daily budget.**
+**Manage your Google Ads account with Claude or another AI agent, without letting the model guess API calls. Every tool is a
+finished task, such as "audit this ad group" or "change the daily budget", and code checks the budget and bid limits.**
 
-This is a complete, self-hosted setup for running Google Ads with Claude or another AI agent: 68 tools, 10 step-by-step
-playbooks, your own business rules, and a log and trace of every call. It works alongside the GA4 of your site, so the agent
-sees both the ads and what visitors do after the click. It is not tied to any shop or industry. Your accounts, sites,
-countries and forbidden words live in one settings file.
+If you connect an agent to raw Google Ads API access, it has to write the queries, pick the fields and put many small calls in the
+right order. Each of these steps is a place where a model can make something up. Here that work is already done in Python: the
+agent picks the task and fills in a few checked parameters.
+
+This is a complete, self-hosted setup: 68 tools, 10 step-by-step playbooks, your own business rules, and a log and trace of
+every call. It works alongside the GA4 of your site, so the agent sees both the ads and what visitors do after the click. It is
+not tied to any shop or industry. Your accounts, sites, countries and forbidden words live in one settings file.
 
 **Use this when:**
 
+- you are looking for a tool to manage a Google Ads account with an AI agent, not only to read reports
+- you tried an agent with raw API or query access, and it guessed fields, IDs or the order of steps
 - you want an AI audit of your Google Ads account: wasted spend, weak ads, missing negative keywords
 - you want to change budgets, bids, keywords and ads from a chat, within fixed limits
 - you want to check that Merchant Center is ready and create a Shopping campaign (always created paused)
@@ -18,7 +23,8 @@ countries and forbidden words live in one settings file.
 
 **Not for you if** you want a hosted service without setup, or a built-in approval step before every single change.
 
-Jump to: [install](#how-to-connect-google-ads-to-claude-code) · [budget protection](#how-it-stops-an-ai-agent-from-overspending) ·
+Jump to: [why one tool per task](#why-one-tool-per-task-instead-of-raw-google-ads-api-access) ·
+[install](#how-to-connect-google-ads-to-claude-code) · [budget protection](#how-it-stops-an-ai-agent-from-overspending) ·
 [Google Ads with GA4](#how-to-analyze-google-ads-together-with-ga4-and-landing-pages) ·
 [tracing](#how-to-trace-what-the-ai-agent-did) ·
 [all 68 tools](#all-68-tools) · [FAQ](#faq) · [get help with the setup](#want-it-set-up-for-your-account)
@@ -26,6 +32,26 @@ Jump to: [install](#how-to-connect-google-ads-to-claude-code) · [budget protect
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![Model Context Protocol](https://img.shields.io/badge/MCP-server-green.svg)](https://modelcontextprotocol.io)
+
+## Why one tool per task instead of raw Google Ads API access
+
+| Task | With raw API or query access, the agent has to | With this server, the agent calls |
+|---|---|---|
+| Find problems in an ad group | write and combine about 14 queries on keywords, search terms, impression share, ads and assets | `get_ad_group_audit_brief` |
+| Start a Search campaign | create the budget, campaign, countries, languages, schedule, ad group and keywords in the right order | `create_search_campaign` |
+| Block a useless search term | choose the match type and build the request | `add_negative_keywords` |
+| Check if Shopping can start | compare Google Ads with Merchant Center | `check_shopping_readiness` |
+| Raise the CPC ceiling | work out a new value and hope it is sensible | `step_bid_threshold`, 0.05 EUR per call |
+
+What this gives you:
+
+- **Less to make up.** There is no free-form query tool. The format of IDs, the amounts and the texts are checked before a request goes to Google.
+- **Answers ready for a decision.** The audit tools calculate the numbers and flag the problems in code, so the model has
+  less arithmetic to do.
+- **The right order.** The playbooks tell the agent which tools to use for a task, and in which order.
+
+The model can still choose the wrong task or draw a wrong conclusion. That is what the limits, the log and the permission prompts
+of your AI client are for.
 
 ## What you can ask
 
@@ -266,8 +292,17 @@ keywords and switch campaigns on or off, within the limits above.
 
 **How is it different from Google's official Google Ads MCP server?**
 [Google's server](https://github.com/googleads/google-ads-mcp) runs any GAQL query and can change assets, labels and
-negative keywords with a propose and confirm step (as of December 2026). This one has ready-made audits, also creates
-campaigns and changes budgets, bids and ads, and checks your business rules. You can use both.
+negative keywords with a propose and confirm step (as of December 2026). There the agent writes the queries itself. Here each
+tool is a finished task: ready-made audits, new campaigns, budgets, bids and ads, checked against your business rules. You can
+use both.
+
+**Are 68 tools too many for an agent?**
+Each tool is named after a task, and the playbooks name the few tools that one job needs. If your client lets you switch
+tools off, keep only the groups you use, for example the audit tools.
+
+**Does this stop hallucinations?**
+Not completely. It takes away the places where they do the most damage: invented fields, malformed IDs and amounts outside
+the limits. A valid ID of the wrong campaign still gets through, so read the permission prompt before you approve a change.
 
 **Can I only audit and change nothing?**
 There is no read-only switch. Deny the tools that change the account in the permission settings of your AI client.

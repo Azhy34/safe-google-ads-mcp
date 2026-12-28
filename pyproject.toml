@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "safe-google-ads-mcp"
 version = "1.3.1"
-description = "Google Ads MCP server: let Claude and other AI agents audit and manage campaigns, with bid and budget limits, your own business rules and an audit log."
+description = "Google Ads management tool for AI agents: an MCP server with one ready tool per task, bid and budget limits in code, tracing and an audit log."
 readme = "README.md"
 authors = [{ name = "Mikhail-Azhyshchev" }]
 license = { text = "MIT" }
