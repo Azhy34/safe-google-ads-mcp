@@ -115,7 +115,7 @@ def _base_fixtures():
             ad_group=SimpleNamespace(id=AD_GROUP),
             ad_group_criterion=SimpleNamespace(
                 criterion_id=101,
-                keyword=SimpleNamespace(text="boys room wallpaper", match_type=_enum("EXACT")),
+                keyword=SimpleNamespace(text="kids running shoes", match_type=_enum("EXACT")),
                 status=_enum("ENABLED"),
                 system_serving_status=_enum("ELIGIBLE"),
                 quality_info=SimpleNamespace(
@@ -131,7 +131,7 @@ def _base_fixtures():
             ad_group=SimpleNamespace(id=AD_GROUP),
             ad_group_criterion=SimpleNamespace(
                 criterion_id=102,
-                keyword=SimpleNamespace(text="rare niche mural", match_type=_enum("EXACT")),
+                keyword=SimpleNamespace(text="rare trail sandals", match_type=_enum("EXACT")),
                 status=_enum("ENABLED"),
                 system_serving_status=_enum("RARELY_SERVED"),
                 quality_info=SimpleNamespace(
@@ -147,7 +147,7 @@ def _base_fixtures():
             ad_group=SimpleNamespace(id=AD_GROUP),
             ad_group_criterion=SimpleNamespace(
                 criterion_id=103,
-                keyword=SimpleNamespace(text="boys room wallpaper", match_type=_enum("PHRASE")),
+                keyword=SimpleNamespace(text="kids running shoes", match_type=_enum("PHRASE")),
                 status=_enum("ENABLED"),
                 system_serving_status=_enum("RARELY_SERVED"),
                 quality_info=SimpleNamespace(
@@ -180,8 +180,8 @@ def _base_fixtures():
                     final_urls=["https://example-shop.test/boys-room"],
                     responsive_search_ad=SimpleNamespace(
                         headlines=[
-                            SimpleNamespace(text="{KeyWord:Kids Mural}", pinned_field=_enum("HEADLINE_1")),
-                            SimpleNamespace(text="Custom Wall Murals", pinned_field=None),
+                            SimpleNamespace(text="{KeyWord:Kids Shoes}", pinned_field=_enum("HEADLINE_1")),
+                            SimpleNamespace(text="Custom Running Shoes", pinned_field=None),
                         ],
                         descriptions=[SimpleNamespace(text="Printed to order.")],
                     ),
@@ -198,7 +198,7 @@ def _base_fixtures():
     q5_terms = [
         SimpleNamespace(
             ad_group=SimpleNamespace(id=AD_GROUP),
-            search_term_view=SimpleNamespace(search_term="cool boys wallpaper", status=_enum("NONE")),
+            search_term_view=SimpleNamespace(search_term="cool kids shoes", status=_enum("NONE")),
             metrics=SimpleNamespace(cost_micros=5_000_000, clicks=9, impressions=80, conversions=0.0),
         )
     ]
@@ -225,7 +225,7 @@ def _base_fixtures():
         SimpleNamespace(
             ad_group=SimpleNamespace(id=OTHER_AG, name="General Hub"),
             ad_group_criterion=SimpleNamespace(
-                keyword=SimpleNamespace(text="boys room wallpaper", match_type=_enum("EXACT"))
+                keyword=SimpleNamespace(text="kids running shoes", match_type=_enum("EXACT"))
             ),
         )
     ]

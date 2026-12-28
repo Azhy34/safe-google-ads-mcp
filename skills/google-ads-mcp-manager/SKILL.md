@@ -1,14 +1,14 @@
 ---
 name: google-ads-mcp-manager
 description: >-
-  Master control center and operational gateway for Safe Google Ads FastMCP server (63 enterprise tools).
+  Master control center and operational gateway for Safe Google Ads FastMCP server (68 tools).
   Use MANDATORY for all technical operations with Google Ads MCP: server health checks ("analyze tool health",
   "preflight check"), tool development protocol ("add new tool", "missing tool"), telemetry & observability
   ("cloud trace", "audit.jsonl", "cloud logs", "change history"), watchdog & SOP auditing ("evaluate agent process",
   "verify changes logged"), and managing campaigns, bids, RSAs, assets, negatives, and conversions safely.
 ---
 
-# Safe Google Ads FastMCP Manager — Enterprise Gateway (63 Tools)
+# Safe Google Ads FastMCP Manager — Enterprise Gateway (68 Tools)
 
 Unified operational control center and deterministic execution gateway for `safe-google-ads-mcp` (Google Ads API v24 + Google Cloud Observability).
 
@@ -53,7 +53,7 @@ flowchart LR
 
 | Reference Guide | Path | Focus Area |
 |---|---|---|
-| 📋 **63 Tools Catalog** | [`references/tools-inventory-63.md`](references/tools-inventory-63.md) | Full taxonomy of all 63 tools grouped across Levels 0–5 (Session, Bids, Keywords, RSA, Assets, Shield) |
+| 📋 **68 Tools Catalog** | [`references/tools-inventory.md`](references/tools-inventory.md) | Full taxonomy of all 68 tools grouped across Levels 0–5 (Session, Bids, Keywords, RSA, Assets, Shield) |
 | 🏢 **Business Policy** | [`references/business-policy.md`](references/business-policy.md) | Where the advertiser's identity and rules live (`config/policy*.json`), what is closed by default, what to ask the owner |
 | 🛠️ **Missing Tool Protocol** | [`references/tool-development-protocol.md`](references/tool-development-protocol.md) | 5-step strict protocol for creating new MCP tools without ad-hoc bypasses |
 | 📡 **Dual Logging & Tracing** | [`references/dual-logging-and-trace.md`](references/dual-logging-and-trace.md) | Architecture of append-only `audit.jsonl` + Cloud Logging & W3C Distributed Tracing |
@@ -70,4 +70,4 @@ flowchart LR
 - **Level 4: Assets & Extensions** — `get_campaign_assets_overview`, `get_campaign_images`, `create_price_asset`, `sync_price_extension`, `create_sitelink_assets`, `create_callout_assets`, `create_structured_snippet_asset`, `create_promotion_asset`, `create_image_asset`, `get_assets_associations`, `link_asset_to_entity`, `unlink_asset_from_entity`.
 - **Level 5: Shields, Negatives, GMC & Conversions** — `audit_campaign_4level_shield`, `add_negative_keywords`, `remove_negative_keyword`, `sync_shared_negative_list`, `mine_search_terms_and_harvest_negatives`, `auto_fix_collisions_and_dupes`, `check_merchant_center_link`, `check_shopping_readiness`, `check_enhanced_conversions_status`, `upload_click_conversion`, `get_google_ads_invoices`.
 
-*For detailed signatures and argument models, see [`references/tools-inventory-63.md`](references/tools-inventory-63.md). Playbooks for the newer tools: `google-ads-shopping-campaigns`, `google-ads-image-assets`, `google-ads-geo-targeting`.*
+*For detailed signatures and argument models, see [`references/tools-inventory.md`](references/tools-inventory.md). Playbooks for the newer tools: `google-ads-shopping-campaigns`, `google-ads-image-assets`, `google-ads-geo-targeting`.*

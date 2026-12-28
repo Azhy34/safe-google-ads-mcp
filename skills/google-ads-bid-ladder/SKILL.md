@@ -17,8 +17,8 @@ Under Google Ads `TARGET_SPEND` strategies:
 ### Step 0: Traffic & Delivery Baseline
 Always inspect the 14-day factual baseline before stepping bids:
 ```python
-get_daily_performance(campaign_id="<CAMPAIGN_ID>", lookback_days=14)
-get_impression_share_loss(campaign_id="<CAMPAIGN_ID>")
+get_daily_performance(days=14)
+get_impression_share_loss(days=14)
 ```
 Evaluate:
 - Is Impression Share lost to Budget (`search_budget_lost_impression_share`)? -> Do not increase bid; address daily budget.
@@ -28,10 +28,10 @@ Evaluate:
 Bids must never be changed arbitrarily. Stepping is strictly locked to `±0.05 EUR`:
 ```python
 # To raise the ceiling by 0.05 EUR:
-step_bid_threshold(campaign_id="<CAMPAIGN_ID>", delta="+0.05")
+step_bid_threshold(campaign_id="<CAMPAIGN_ID>", direction="+0.05")
 
 # To lower the ceiling by 0.05 EUR:
-step_bid_threshold(campaign_id="<CAMPAIGN_ID>", delta="-0.05")
+step_bid_threshold(campaign_id="<CAMPAIGN_ID>", direction="-0.05")
 ```
 
 ### Step 2: Safeguards & Invariants

@@ -2,6 +2,17 @@
 
 All notable changes to `safe-google-ads-mcp`. Dates are ISO. Tool names are the MCP tool names.
 
+## 1.3.1 - 2026-12-28
+
+### Fixed
+- `create_image_asset` failed after a clean install: Pillow was missing in `requirements.txt`.
+- The skills called tools with parameters that do not exist (`lookback_days`, `delta`, `negative_keywords`, ...).
+
+### Changed
+- README rewritten: what the server is for, install steps, real limits, landing pages and GA4, a description of all 68 tools.
+- Architecture, tracing and benchmarks moved to `docs/ARCHITECTURE.md`.
+- Examples, comments and test data are neutral, without words from one industry.
+
 ## 1.3.0 - 2026-12-08
 
 **68 tools (+5): Parallel low-token campaign audit engine (`get_campaign_audit_scorecard`, `get_ad_group_audit_brief`), compact audit reconciliation (`-99.7%` tokens), campaign renaming, and RSA Headline-2 pinning.**
@@ -32,7 +43,7 @@ All notable changes to `safe-google-ads-mcp`. Dates are ISO. Tool names are the 
 
 ## 1.1.1 - 2026-11-02
 
-**No niche business logic left in the code.** What was still specific to one wallpaper shop moved into the policy or became neutral.
+**No niche business logic left in the code.** What was still specific to one shop moved into the policy or became neutral.
 
 ### Changed
 - `ads.schedule_windows` (policy): the daily ad schedule of `create_search_campaign` and `create_shopping_campaign` is no longer a

@@ -14,13 +14,14 @@ Fetch recent search queries triggered by broad/phrase match keywords:
 ```python
 mine_search_terms_and_harvest_negatives(
     campaign_id="<CAMPAIGN_ID>",
-    lookback_days=30,
-    cost_threshold_eur=5.0
+    days=30
 )
 ```
 
 ### Step 2: GA4 Cross-Referencing & Leak Detection
-Evaluate terms against on-site engagement:
+This server does not read GA4. If a GA4 MCP server is connected to the same agent (for example Google's
+`googleanalytics/google-analytics-mcp`), ask it for engagement by landing page and search term; otherwise skip the
+engagement check and say so. Evaluate:
 - **Cost > 10.00 EUR with 0 conversions:** Flag for immediate review.
 - **Average Session Duration < 10 seconds (GA4 Bounce):** Indicates mismatch between user search intent and landing page copy.
 - **Irrelevant Modifier Infiltration:** Terms containing competitor names, free download keywords, DIY tutorials, or wholesale intents.
@@ -30,8 +31,7 @@ Add discovered waste terms to the campaign-level negative keyword list:
 ```python
 add_negative_keywords(
     campaign_id="<CAMPAIGN_ID>",
-    negative_keywords=["cheap", "free download", "diy tutorial", "vector stock"],
-    match_type="EXACT"
+    keywords=["cheap", "free download", "diy tutorial"]
 )
 ```
 

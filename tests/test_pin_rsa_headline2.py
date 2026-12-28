@@ -40,7 +40,7 @@ AdOperation = importlib.import_module(f"{ROOT}.services.types.ad_service").AdOpe
 AdTextAsset = importlib.import_module(f"{ROOT}.common.types.ad_asset").AdTextAsset
 Served = importlib.import_module(f"{ROOT}.enums.types.served_asset_field_type").ServedAssetFieldTypeEnum.ServedAssetFieldType
 
-DKI = "{KeyWord:Sample Tapete}"
+DKI = "{KeyWord:Sample Produkt}"
 URL = "https://example.org/page"
 HEADLINES = [(DKI, "HEADLINE_1")] + [(f"Headline number {i:02d}", None) for i in range(2, 16)]
 DESCRIPTIONS = [(f"Description text {i}", None) for i in range(1, 5)]
@@ -275,7 +275,7 @@ class ContractTests(unittest.TestCase):
         swap = SWAPS[0]
         for bad in ({"swaps": []}, {"swaps": SWAPS + [{"remove_headline": "a", "new_headline": "b"}]},
                     {"swaps": [{**swap, "new_headline": "x" * 31}]},
-                    {"swaps": [{**swap, "new_headline": "{KeyWord:Tapete}"}]},
+                    {"swaps": [{**swap, "new_headline": "{KeyWord:Produkt}"}]},
                     {"swaps": [{**swap, "new_headline": " padded "}]},
                     {"swaps": [swap, {**SWAPS[1], "new_headline": swap["new_headline"]}]},
                     {"ad_id": "1 OR 1=1"}):

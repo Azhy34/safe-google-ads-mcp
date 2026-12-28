@@ -972,11 +972,11 @@ def get_campaign_assets_overview(campaign_id: str) -> str:
 
 # --- LEVEL 5: NEGATIVE SHIELDS & AUDITS ---
 
-# [write] Load a language set of negative keywords (DE/FR/ES): DIY stores, "free", furniture.
+# [write] Load a language set of negative keywords (DE/FR/ES): marketplaces, "free", DIY, research words (negatives.packs of the policy).
 @mcp_tool()
 def apply_negative_shield(campaign_id: str, language: str = "de") -> str:
     """
-    Deploys language-specific Negative Keyword Shield (DE, FR, ES) blocking DIY stores, gratis seekers, and furniture clutter.
+    Deploys language-specific Negative Keyword Shield (DE, FR, ES) from negatives.packs of the policy: marketplaces, freebies, DIY and research words.
     """
     req, rejected = build_request("apply_negative_shield", ApplyNegativeShieldRequest, campaign_id=campaign_id, language=language)
     if rejected:

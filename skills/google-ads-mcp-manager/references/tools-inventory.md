@@ -1,6 +1,6 @@
-# Complete Catalog of 63 FastMCP Tools (`safe-google-ads-mcp`)
+# Complete Catalog of 68 FastMCP Tools (`safe-google-ads-mcp`)
 
-All 63 tools are organized into 6 operational levels matching Google Ads account hierarchy.
+All 68 tools are organized into 6 operational levels matching Google Ads account hierarchy.
 
 ---
 
@@ -18,13 +18,13 @@ All 63 tools are organized into 6 operational levels matching Google Ads account
 ### Level 1. Campaigns, Budgets & Bid Ladders (11 tools)
 8. `get_campaigns()` — Lists all campaigns, serving statuses, portfolio bidding strategies, daily budgets, and CPC ceilings.
 9. `get_campaign_details(campaign_id="...")` — Detailed campaign card: exact CPC ceiling, daily budget, network settings, and dayparting.
-10. `toggle_campaign_status(campaign_id="...", status="PAUSED"/"ENABLED")` — Pauses or enables a campaign.
+10. `toggle_campaign_status(campaign_id="...", enabled=True/False)` — Pauses or enables a campaign.
 11. `set_campaign_dates(campaign_id="...", end_date="...", start_date=None, clear_end_date=False, dry_run=False)` — Sets or clears campaign start/end dates via explicit `update_mask` and verifies via read-back (`2037-12-30` sentinel to clear).
 12. `set_campaign_location(campaign_id="...", geo_target_id=2276, enabled=True/False)` — Switches one country on or off inside an existing campaign (adds or removes the location criterion). **Safeguards:** never removes the last targeted country; only the IDs in `geo.allowed_target_ids` when the policy lists any; answers with the targeting Google holds after the change.
 13. `create_shopping_campaign(name="...", offers=[...], budget_eur=5.0, cpc_ceiling_eur=0.50, dry_run=False)` — Creates a Standard Shopping campaign on the Merchant Center feed: always PAUSED, Maximize Clicks with a ceiling, Google search only, one ad group with one product ad. Products are a deliberate choice (`offers`, or an explicit `all_products=True`); `dry_run=True` validates with Google and writes nothing; refuses when `check_shopping_readiness` is `BLOCKED`.
 14. `set_shopping_product_selection(ad_group_id="...", offers=[...], cpc_ceiling_eur=None, dry_run=False)` — Atomically updates the `LISTING_GROUP` product partition tree in an existing Shopping ad group to include only the chosen eligible offers (`validate_only` when `dry_run=True`), excluding all other feed products.
-15. `set_campaign_daily_budget(campaign_id="...", daily_budget_eur=10.0)` — Sets daily budget with bounded validation.
-16. `step_bid_threshold(campaign_id="...", delta="+0.05"/"-0.05")` — Steps campaign CPC ceiling strictly by `±0.05 EUR`.
+15. `set_campaign_daily_budget(campaign_id="...", budget_eur=10.0)` — Sets daily budget with bounded validation.
+16. `step_bid_threshold(campaign_id="...", direction="+0.05"/"-0.05")` — Steps campaign CPC ceiling strictly by `±0.05 EUR`.
 17. `create_search_campaign(...)` — Creates search campaign with clean network settings (Display/Search Partners OFF) and dayparting schedule.
 18. `get_campaign_targeting_overview(campaign_id="...")` — Audits geo-targeting, language settings, devices, and active ad schedules.
 
@@ -54,7 +54,7 @@ All 63 tools are organized into 6 operational levels matching Google Ads account
 31. `get_campaign_images(name_contains=None)` — Gallery of the uploaded marketing images (1:1 Square, 1.91:1 Landscape) with preview URLs; `name_contains` filters by asset name; no row cap.
 32. `get_assets_associations(level=None, field_type=None, campaign_id=None, ad_group_id=None)` — Inspects linked assets across Customer, Campaign and Ad Group levels. Filters narrow it to one campaign or ad group (without them it covers the whole account and is very large); image records carry `asset_size`. Search ad images are field type `AD_IMAGE`.
 33. `get_assets_performance(days=30)` — Performance metrics (impressions, clicks, CTR) for active extensions.
-34. `get_assets_diversity(campaign_id="...")` — Audits whether the campaign has all essential extension types.
+34. `get_assets_diversity()` — Audits whether the account has all essential extension types.
 35. `create_price_asset(...)` — Creates structured price offerings.
 36. `sync_price_extension(...)` — Atomically syncs price assets with campaigns.
 37. `preview_sitelink_assets(...)` — Validates sitelink landing URLs prior to linking.
@@ -70,15 +70,15 @@ All 63 tools are organized into 6 operational levels matching Google Ads account
 
 ### Level 5. Shields, Geo, Merchant Center, Conversions & Auditing (19 tools)
 45. `audit_campaign_4level_shield(campaign_id="...")` — 4-level quality audit checking bidding, ad group structure, RSA quality, and negative keyword shields.
-46. `apply_negative_shield(campaign_id="...", language="EN")` — Deploys baseline negative keyword packs.
+46. `apply_negative_shield(campaign_id="...", language="de")` — Deploys baseline negative keyword packs.
 47. `add_negative_keywords(campaign_id="...", keywords=[...])` — Adds targeted negative keywords.
 48. `remove_negative_keyword(campaign_id="...", keyword_text="...")` — Removes a negative keyword criterion.
 49. `sync_shared_negative_list(...)` — Synchronizes account-level shared negative keyword sets without duplicates.
 50. `mine_search_terms_and_harvest_negatives(campaign_id="...", days=14)` — Mines non-converting search terms to extract negative keyword recommendations.
 51. `auto_fix_collisions_and_dupes()` — Resolves keyword cannibalization: keywords of the priority campaign (name contains `ads.priority_campaign_marker` of the policy) win, duplicates in the other campaigns are paused. Refuses without the marker.
 52. `get_daily_performance(days=14)` — 14-day daily metrics breakdown (impressions, clicks, spend, CTR, average CPC).
-53. `get_impression_share_loss(campaign_id="...")` — Analyzes Impression Share lost to budget vs rank.
-54. `search_keyword_ideas(keywords=[...])` — Queries Google Keyword Planner for search volume and CPC bid ranges.
+53. `get_impression_share_loss(days=7)` — Analyzes Impression Share lost to budget vs rank.
+54. `search_keyword_ideas(seeds=[...])` — Queries Google Keyword Planner for search volume and CPC bid ranges.
 55. `fetch_google_ai_recommendations()` — Retrieves official Google Ads AI optimization recommendations.
 56. `audit_geo_physical_locations(days=30)` — Scans `user_location_view` to detect query leakage outside `geo.target_country_codes` of the policy (refuses without it).
 57. `check_merchant_center_link(merchant_id="...")` — Audits `ProductLink` status and invitations with Google Merchant Center.
@@ -88,3 +88,12 @@ All 63 tools are organized into 6 operational levels matching Google Ads account
 61. `set_conversion_action_goal(...)` — Configures conversion goals as primary or secondary.
 62. `get_demand_gen_currency_floor("EUR")` — Retrieves minimum budget threshold per currency.
 63. `get_google_ads_invoices(year="2026")` — Fetches official invoices with net spend and VAT breakdowns.
+
+---
+
+### Added in 1.3.0 (5 tools)
+64. `get_campaign_audit_scorecard(campaign_id="...", days=30)` — Compact scorecard of all ENABLED ad groups, ranked by spend and issue flags.
+65. `get_ad_group_audit_brief(campaign_id="...", ad_group_id="...", days=30)` — One-call diagnosis of an ad group: keywords, search terms, impression share, RSA, assets, conflicts and flags.
+66. `rename_campaign(campaign_id="...", new_name="...", dry_run=False)` — Renames a campaign, refuses a duplicate name, reads the result back.
+67. `pin_rsa_headline2(ad_group_id="...", ad_id="...", swaps=[...], dry_run=True)` — Replaces 1-2 headlines and pins them to position 2; a dry run by default.
+68. `unpin_rsa_headline2(ad_group_id="...", ad_id="...", swaps=[...], dry_run=True)` — The way back; a dry run by default.
