@@ -9,7 +9,7 @@ All notable changes to `safe-google-ads-mcp`. Dates are ISO. Tool names are the 
 - The skills called tools with parameters that do not exist (`lookback_days`, `delta`, `negative_keywords`, ...).
 
 ### Changed
-- README rewritten: what the server is for, install steps, real limits, landing pages and GA4, a description of all 68 tools.
+- README rewritten: what the server is for, install steps, real limits, tracing, working together with GA4, a description of all 68 tools.
 - Architecture, tracing and benchmarks moved to `docs/ARCHITECTURE.md`.
 - Examples, comments and test data are neutral, without words from one industry.
 

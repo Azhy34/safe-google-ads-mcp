@@ -1,10 +1,11 @@
-# Google Ads MCP server: manage your ad account with an AI agent, with budget limits in code
+# Google Ads MCP server: a ready tool for AI agents to manage your ads, with budget limits and tracing
 
 **Ask an AI agent what is wasting money in your Google Ads account, and let it fix the problem. Limits on budgets and bids
 are checked by code, so a wrong decision of the model can't set a 500 EUR daily budget.**
 
 This is a complete, self-hosted setup for running Google Ads with Claude or another AI agent: 68 tools, 10 step-by-step
-playbooks, your own business rules and a log of every call. It is not tied to any shop or industry. Your accounts, sites,
+playbooks, your own business rules, and a log and trace of every call. It works alongside the GA4 of your site, so the agent
+sees both the ads and what visitors do after the click. It is not tied to any shop or industry. Your accounts, sites,
 countries and forbidden words live in one settings file.
 
 **Use this when:**
@@ -12,13 +13,14 @@ countries and forbidden words live in one settings file.
 - you want an AI audit of your Google Ads account: wasted spend, weak ads, missing negative keywords
 - you want to change budgets, bids, keywords and ads from a chat, within fixed limits
 - you want to check that Merchant Center is ready and create a Shopping campaign (always created paused)
-- you want to compare ads with what visitors do on your landing pages, together with a GA4 MCP server
-- you need to see what the agent changed, and what was changed outside of it
+- you want to combine ad data, landing pages and GA4 in one analysis
+- you need an audit log and tracing: what the agent changed, how long it took, and what was changed outside of it
 
 **Not for you if** you want a hosted service without setup, or a built-in approval step before every single change.
 
 Jump to: [install](#how-to-connect-google-ads-to-claude-code) · [budget protection](#how-it-stops-an-ai-agent-from-overspending) ·
-[landing pages and GA4](#how-to-analyze-landing-pages-and-ga4-together-with-google-ads) ·
+[Google Ads with GA4](#how-to-analyze-google-ads-together-with-ga4-and-landing-pages) ·
+[tracing](#how-to-trace-what-the-ai-agent-did) ·
 [all 68 tools](#all-68-tools) · [FAQ](#faq) · [get help with the setup](#want-it-set-up-for-your-account)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -92,21 +94,34 @@ refused before it reaches Google:
 - The limits apply to one call. Nothing caps the number of calls or the total of several budgets.
 - Limits are written for accounts in EUR.
 
-Every call is written to `logs/audit.jsonl` with secrets removed. `verify_changes_logged` compares this log with the change
-history of Google Ads, so you also see changes that were made outside the server.
+## How to analyze Google Ads together with GA4 and landing pages
 
-## How to analyze landing pages and GA4 together with Google Ads
+Your site most likely has GA4 already. Google Ads shows what you pay for, GA4 shows what people do after the click. Connect
+both to the same agent: this server for the ads, and Google's
+[google-analytics-mcp](https://github.com/googleanalytics/google-analytics-mcp) for the GA4 reports.
 
-From Google Ads the server reads Google's landing page rating for each keyword and flags ad groups where many keywords are
-below average. It also lists the conversion goals that come from GA4.
+| Question | Where the answer comes from |
+|---|---|
+| Which ad groups and search terms spend the most? | this server |
+| Which keywords have a landing page that Google rates below average? | this server |
+| Which conversion goals come from GA4? | this server |
+| Do visitors from these ads stay, scroll and buy? | GA4 server |
+| Does the page promise the same as the ad? | the agent opens the page, if your client can browse |
+| What to change: negative keywords, ad text, bid, budget? | the agent decides, this server applies it within the limits |
 
-It does not read GA4 reports or open your pages itself. For that, connect a second server to the same agent, for example
-Google's [google-analytics-mcp](https://github.com/googleanalytics/google-analytics-mcp). The agent can then combine both:
+Example: "Take the five ad groups with the highest cost, compare them with the engagement of their landing pages in GA4, and
+suggest what to fix first."
 
-1. Which ad groups spend the most? (this server)
-2. What do visitors from these ads do on the landing page? (GA4 server)
-3. Do the ad and the page promise the same thing? (the agent opens the page, if your client can browse)
-4. Add negative keywords, rewrite the ad or lower the bid, within the limits (this server)
+## How to trace what the AI agent did
+
+- **Audit log:** every tool call goes to `logs/audit.jsonl` with its arguments, result and duration. Secrets are removed.
+- **Tracing:** each call has a W3C trace id. With Google Cloud set up (optional), Cloud Trace shows how long Google Ads took
+  and how long the server took.
+- **Reconciliation:** `verify_changes_logged` compares the log with Google's own change history, so a change made by hand or by
+  another script stands out.
+- **Order of work:** `evaluate_agent_process` checks that the agent read before it changed something, and verified after.
+
+Details and an example trace: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## All 68 tools
 
